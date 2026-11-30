@@ -1,6 +1,11 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-11-26
+Last updated: 2026-11-30
+
+## v4.88.0 — Competition list shows only the workspace's own competitors (2026-11-30)
+- Cause: since v4.86.0 every client's competitors (WALLIX, VALOS, Meteor, Altavia… ~85) are created in Gershon's workspace as collection sources, then mirrored to the client's own workspace; they showed in Gershon's Competition list.
+- ✅ `src/lib/competitors/source-only*.ts`: a COMPETITION company linked (Competitor Watch) only to non-INTERNAL companies is hidden from /api/clients (Companies list, Competition tab), dashboard ecosystem frames and analytics categories. Still collected by the extension and mirrored. Admin page passes `?includeSources=1` and still lists them. tests/source-only.test.mts.
+- ❌ Unlinked COMPETITION companies stay visible (could be Gershon's own); link Gershon's real competitors to the Gershon Consulting company via Competitor Watch.
 
 ## v4.87.2 + extension 0.28.1 — X "no tweet cards found" (nightly 2026-11-26)
 - Cause: when an X profile showed no tweet cards, the reader only checked the first 400 characters of the page (X's sidebar fills them) for straight-apostrophe wording X no longer uses ("doesn't exist", "this account is private"; X prints U+2019 and "These posts are protected"), and had no "hasn't posted" case. Never-posted, renamed/deleted, suspended, protected and signed-out profiles all came back as "no tweet cards found (selectors may have changed)" and counted as failures (6 profiles incl. PhiTech, Enzymicals, Amphasys, Meteor Biotech, AmericanAbroad).

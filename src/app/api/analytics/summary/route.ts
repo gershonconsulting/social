@@ -1,6 +1,8 @@
 export const runtime = 'edge';
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
+import { getCurrentOrgId } from "@/lib/scoped-db";
+import { getSourceOnlyIds, hideSourceOnly } from "@/lib/competitors/source-only";
 import { ClientStatus, ClientType } from "@prisma/client";
 
 /**
@@ -126,11 +128,14 @@ export async function GET(req: Request) {
 
     // Active clients — used both for the category breakdown and to populate
     // the Analytics client selector (id + name, sorted).
-    const clients = await prisma.client.findMany({
-      where: { status: { not: ClientStatus.ARCHIVED } },
-      select: { id: true, name: true, clientType: true },
-      orderBy: { name: "asc" },
-    });
+    const clients = hideSourceOnly(
+      await prisma.client.findMany({
+        where: { status: { not: ClientStatus.ARCHIVED } },
+        select: { id: true, name: true, clientType: true },
+        orderBy: { name: "asc" },
+      }),
+      await getSourceOnlyIds(await getCurrentOrgId().catch(() => null)),
+    );
     const byCategory: Record<string, number> = {};
     for (const c of clients) {
       const k = c.clientType || "UNKNOWN";

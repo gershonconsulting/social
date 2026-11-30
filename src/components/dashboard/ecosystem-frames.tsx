@@ -14,6 +14,8 @@
  * database — no raw posts loaded into the edge worker.
  */
 import prisma from "@/lib/db";
+import { getCurrentOrgId } from "@/lib/scoped-db";
+import { getSourceOnlyIds, hideSourceOnly } from "@/lib/competitors/source-only";
 import { ClientFrames, type FrameItem } from "@/components/ui/client-frames";
 
 const CATEGORIES: Array<{ key: string; label: string }> = [
@@ -31,11 +33,14 @@ const NET = ["LINKEDIN", "TWITTER"] as const;
 
 export async function EcosystemFrames() {
   const now = Date.now();
-  const clients = await prisma.client.findMany({
-    where: { status: "ACTIVE", clientType: { in: CATEGORIES.map((c) => c.key) as never } },
-    select: { id: true, name: true, logoUrl: true, clientType: true },
-    orderBy: { name: "asc" },
-  });
+  const clients = hideSourceOnly(
+    await prisma.client.findMany({
+      where: { status: "ACTIVE", clientType: { in: CATEGORIES.map((c) => c.key) as never } },
+      select: { id: true, name: true, logoUrl: true, clientType: true },
+      orderBy: { name: "asc" },
+    }),
+    await getSourceOnlyIds(await getCurrentOrgId().catch(() => null)),
+  );
   if (!clients.length) return null;
   const ids = clients.map((c) => c.id);
   const [conns, recent] = await Promise.all([

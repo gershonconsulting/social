@@ -6,6 +6,8 @@ import { ClientStatus, ClientType, ConnectionStatus, Platform, UserRole } from "
 import { requireRole } from "@/lib/auth";
 import { propagateTokensForAllPlatforms } from "@/lib/jobs/token-propagate";
 import { z } from "zod";
+import { getCurrentOrgId } from "@/lib/scoped-db";
+import { getSourceOnlyIds, hideSourceOnly } from "@/lib/competitors/source-only";
 
 // v4.59.0 audit: mutating routes need OPERATIONS or above (ADMIN — the owner —
 // keeps access). Middleware already makes /api session-only; this adds the role.
@@ -226,6 +228,11 @@ export async function GET(req: NextRequest) {
       connsByClient.set(c.clientId, arr);
     }
     // Re-shape so each client has its connections inline (legacy API contract).
+    // v4.88.0: other clients' competitors kept here only for collection are
+    // hidden (Admin passes ?includeSources=1 to manage them).
+    if (searchParams.get("includeSources") !== "1") {
+      clients = hideSourceOnly(clients, await getSourceOnlyIds(await getCurrentOrgId().catch(() => null)));
+    }
     const clientsWithConns = clients.map((c) => ({
       ...c,
       platformConnections: (connsByClient.get(c.id) ?? []).map((cc) => ({
