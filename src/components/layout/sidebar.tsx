@@ -33,6 +33,8 @@ import {
   Rocket,
   Puzzle,
   Zap,
+  DownloadCloud,
+  Send,
 } from "lucide-react";
 import { useDemoMode, setDemoMode } from "@/lib/use-demo-mode";
 import { FilterPanel } from "./filter-panel";
@@ -52,6 +54,14 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
       { href: "/summary", icon: LayoutList, label: "Summary" },
       { href: "/actions", icon: Zap, label: "Actions" },
+    ],
+  },
+  {
+    // v4.88.0: two separate questions, two menus (Olivier 2026-11-30).
+    label: "Activity",
+    items: [
+      { href: "/collected", icon: DownloadCloud, label: "Collected" },
+      { href: "/posted", icon: Send, label: "Posted" },
     ],
   },
   {

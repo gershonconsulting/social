@@ -1,6 +1,11 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-11-26
+Last updated: 2026-11-30
+
+## v4.88.0 — Collected vs Posted menus (2026-11-30)
+- Olivier: "I don't understand if we collect or if the company does not post." New menu group "Activity": /collected (14-day grid per company: read with posts / read, nothing new / striped = not read, our side) and /posted (Posting / Slowing 15–30d / Silent 30+d, judged ONLY on companies read; the rest in a dashed "Unknown" box, never called silent). Design: Claude Design canvas "Social Tracking — We didn't collect vs They didn't post", option C.
+- ✅ GET /api/tracking/grid (SyncJob POST_SYNC rows = reads, kept 14 days; SocialPost counts per ET day). Pure logic `src/lib/tracking/grid.ts`, tests/tracking-grid.test.mts. Category tabs on both pages.
+- ❌ Reads before v4.74.0 / older than 14 days are not stored, so the grid can't look further back.
 
 ## v4.87.2 + extension 0.28.1 — X "no tweet cards found" (nightly 2026-11-26)
 - Cause: when an X profile showed no tweet cards, the reader only checked the first 400 characters of the page (X's sidebar fills them) for straight-apostrophe wording X no longer uses ("doesn't exist", "this account is private"; X prints U+2019 and "These posts are protected"), and had no "hasn't posted" case. Never-posted, renamed/deleted, suspended, protected and signed-out profiles all came back as "no tweet cards found (selectors may have changed)" and counted as failures (6 profiles incl. PhiTech, Enzymicals, Amphasys, Meteor Biotech, AmericanAbroad).
