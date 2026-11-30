@@ -139,7 +139,7 @@ export default function AdminPage() {
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       try {
         // v4.59.0 audit: no-store so edits/category changes show immediately.
-        const res = await fetch(`/api/clients?light=${ADMIN_LIST_LIGHT ? 1 : 0}&includeArchived=${showArchived}`, { cache: "no-store" });
+        const res = await fetch(`/api/clients?light=${ADMIN_LIST_LIGHT ? 1 : 0}&includeArchived=${showArchived}&includeSources=1`, { cache: "no-store" });
         if (!res.ok) {
           if (res.status === 401 || res.status === 403 || res.redirected) {
             window.location.href = "/login";
@@ -232,7 +232,7 @@ export default function AdminPage() {
   async function clientExists(slug: string): Promise<boolean> {
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        const res = await fetch(`/api/clients?light=1&includeArchived=true`, { cache: "no-store" });
+        const res = await fetch(`/api/clients?light=1&includeArchived=true&includeSources=1`, { cache: "no-store" });
         if (res.ok) {
           const d = await res.json();
           if (d?.success && Array.isArray(d.data)) {
