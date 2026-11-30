@@ -2,6 +2,11 @@
 
 Last updated: 2026-11-30
 
+## v4.89.0 — Competition list shows only the workspace's own competitors (2026-11-30)
+- Cause: since v4.86.0 every client's competitors (WALLIX, VALOS, Meteor, Altavia… ~85) are created in Gershon's workspace as collection sources, then mirrored to the client's own workspace; they showed in Gershon's Competition list.
+- ✅ `src/lib/competitors/source-only*.ts`: a COMPETITION company linked (Competitor Watch) only to non-INTERNAL companies is hidden from /api/clients (Companies list, Competition tab), dashboard ecosystem frames and analytics categories. Still collected by the extension and mirrored. Admin page passes `?includeSources=1` and still lists them. tests/source-only.test.mts.
+- ❌ Unlinked COMPETITION companies stay visible (could be Gershon's own); link Gershon's real competitors to the Gershon Consulting company via Competitor Watch.
+
 ## v4.88.0 — Collected vs Posted menus (2026-11-30)
 - Olivier: "I don't understand if we collect or if the company does not post." New menu group "Activity": /collected (14-day grid per company: read with posts / read, nothing new / striped = not read, our side) and /posted (Posting / Slowing 15–30d / Silent 30+d, judged ONLY on companies read; the rest in a dashed "Unknown" box, never called silent). Design: Claude Design canvas "Social Tracking — We didn't collect vs They didn't post", option C.
 - ✅ GET /api/tracking/grid (SyncJob POST_SYNC rows = reads, kept 14 days; SocialPost counts per ET day). Pure logic `src/lib/tracking/grid.ts`, tests/tracking-grid.test.mts. Category tabs on both pages.
