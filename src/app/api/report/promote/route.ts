@@ -5,6 +5,7 @@ import { primaryOrgId } from "@/lib/reports/monthly/data";
 import { GET as clientsGET } from "@/app/api/clients/route";
 import { GET as summaryGET } from "@/app/api/analytics/summary/route";
 import { GET as followersGET } from "@/app/api/followers/route";
+import { summarizePublished } from "@/lib/promote/published";
 
 /**
  * Read-only Promote feed for client.gershoncrm.com (server-to-server).
@@ -12,6 +13,10 @@ import { GET as followersGET } from "@/app/api/followers/route";
  *   GET /api/report/promote?resource=clients
  *   GET /api/report/promote?resource=summary&clientId=<id>&days=30
  *   GET /api/report/promote?resource=followers&clientId=<id>
+ *   GET /api/report/promote?resource=published&clientId=<id>&from=YYYY-MM-DD&to=YYYY-MM-DD
+ *       → only the posts Gershon published through Publish (ScheduledPost POSTED),
+ *         per ET day, engagement taken from the matching collected post.
+ *         Olivier 2026-12-01: Promote counts Publish posts only from December on.
  *
  * Auth: PROMOTE_API_KEY, sent as `Authorization: Bearer <key>` or
  * `x-promote-key: <key>`. If the secret is unset (or too short) every call is
@@ -103,8 +108,37 @@ export async function GET(req: NextRequest) {
       return followersGET(innerRequest(url.origin, "/api/followers", url.searchParams));
     }
 
+    if (resource === "published") {
+      const clientId = url.searchParams.get("clientId");
+      const day = /^\d{4}-\d{2}-\d{2}$/;
+      const from = url.searchParams.get("from") || "";
+      const to = url.searchParams.get("to") || "";
+      if (!clientId || !day.test(from) || !day.test(to) || from > to) {
+        return NextResponse.json({ success: false, error: "clientId, from and to (YYYY-MM-DD) are required" }, { status: 400 });
+      }
+      const owned = await raw.client.findFirst({ where: { id: clientId, organizationId: orgId }, select: { id: true } });
+      if (!owned) return NextResponse.json({ success: false, error: "Unknown client" }, { status: 404 });
+      // ±1 day of slack around the ET window; the pure summary cuts on the ET date.
+      const gte = new Date(`${from}T00:00:00Z`); gte.setUTCDate(gte.getUTCDate() - 1);
+      const lt = new Date(`${to}T00:00:00Z`); lt.setUTCDate(lt.getUTCDate() + 2);
+      const deliveries = await raw.scheduledPost.findMany({
+        where: { clientId, status: "POSTED", postedAt: { gte, lt } },
+        select: { platform: true, postedAt: true, postUrl: true, externalPostId: true, text: true },
+      });
+      const collected = deliveries.length
+        ? await raw.socialPost.findMany({
+            where: { clientId, publishedAtUtc: { gte, lt: new Date(lt.getTime() + 2 * 86400000) } },
+            select: { platform: true, externalPostId: true, postUrl: true, likeCount: true, commentCount: true, shareCount: true },
+          })
+        : [];
+      return NextResponse.json(
+        { success: true, data: summarizePublished(deliveries, collected.map((c) => ({ ...c, platform: String(c.platform) })), from, to) },
+        { headers: { "Cache-Control": "private, max-age=60" } },
+      );
+    }
+
     return NextResponse.json(
-      { success: false, error: "resource must be clients, summary or followers" },
+      { success: false, error: "resource must be clients, summary, followers or published" },
       { status: 400 },
     );
   } catch (e) {

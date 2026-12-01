@@ -1,6 +1,11 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
+
+## v4.90.0 — Promote feed: posts published through Publish only (2026-12-01)
+- Olivier: "Valos — we are collecting all posts, not just the posts we created. We should only use Publish from December on."
+- ✅ GET /api/report/promote?resource=published&clientId=&from=&to= (same PROMOTE_API_KEY): ScheduledPost POSTED per ET day + per platform; engagement from the matching collected SocialPost (LinkedIn activity id / X status id). Pure logic `src/lib/promote/published.ts`, tests/promote-published.test.mts. Read-only.
+- client.gershon.ai uses it for Promote from Dec 2026 on (months before stay on collected posts).
 
 ## v4.89.0 — Competition list shows only the workspace's own competitors (2026-11-30)
 - Cause: since v4.86.0 every client's competitors (WALLIX, VALOS, Meteor, Altavia… ~85) are created in Gershon's workspace as collection sources, then mirrored to the client's own workspace; they showed in Gershon's Competition list.
