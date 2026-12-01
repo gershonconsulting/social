@@ -12,6 +12,7 @@
  * and the email never pay for two calls. If the AI is unavailable the email
  * still goes out with rule-based actions, clearly labelled.
  */
+import { sourceOf, sourceHtml, type ActionSource } from "@/lib/actions/source";
 import prisma from "@/lib/db";
 import rawDb from "@/lib/db-raw";
 import { pillarOf, recordCards, type ActionCard, type NewCard } from "@/lib/actions/store";
@@ -26,7 +27,7 @@ import { banner, esc, fmt, kpis, page, pill, section, SITE, type Level } from ".
 import { socialSubject } from "@/lib/email/subject";
 
 export const INTEL_TO = "sales@gershonconsulting.com";
-const CACHE_PREFIX = "ops_intel:v3:";
+const CACHE_PREFIX = "ops_intel:v4:"; // v4.91.0: actions carry howToUse
 const INTEL_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 type Priority = "high" | "medium" | "low";
@@ -37,8 +38,8 @@ export type ActionLink = { label: string; href: string };
 export type Intel = {
   headline: string;
   insights: Array<{ title: string; detail: string; companies: string[] }>;
-  actions: Array<{ action: string; forCompany: string; why: string; basedOn: string; priority: Priority; links?: ActionLink[] }>;
-  engage: Array<{ company: string; post: string; how: string; url: string | null }>;
+  actions: Array<{ action: string; forCompany: string; why: string; basedOn: string; priority: Priority; links?: ActionLink[]; howToUse?: string; source?: ActionSource | null }>;
+  engage: Array<{ company: string; post: string; how: string; url: string | null; source: ActionSource | null }>;
   postIdeas: Array<{ forCompany: string; hook: string; angle: string }>;
   watch: Array<{ company: string; signal: string }>;
 };
@@ -100,14 +101,15 @@ Rules:
 - Competitors: find what works for them (topics, formats, events) and how our company should answer, counter-position or fill the gap.
 - Partners: find chances to engage (comment, share, co-post, joint webinar, introductions) that help our company.
 - Each action names the competitor/partner and the precise subject of their post, and says exactly what to do (post, comment, reach out to whom, propose what). No generic advice like "post more consistently" or "research the market".
-- "basedOn" format: "<Company> — <what they posted> (#id)".
+- "basedOn" format: "<Company> — <what they posted> (#id)". Base every action on ONE collected post and always cite its #id; an action with no post behind it is only allowed when no post fits.
+- "howToUse" says concretely how to use that original post for our company: what to quote or answer, which angle to take, where to post it (1-2 sentences).
 - "headline" is the single most useful finding of the week in one sentence with a name or a number in it — never a title like "Competitor analysis".
 - If the data is thin, say so in the headline instead of inventing.
 Answer ONLY with a JSON object, no prose, exactly this shape:
 {
   "headline": string,
   "insights": [ { "title": string, "detail": string, "companies": string[] } ],
-  "actions": [ { "action": string, "forCompany": string, "why": string, "basedOn": string, "priority": "high"|"medium"|"low" } ],
+  "actions": [ { "action": string, "forCompany": string, "why": string, "basedOn": string, "howToUse": string, "priority": "high"|"medium"|"low" } ],
   "engage": [ { "postId": number, "how": string } ],   // "how" = the exact comment to post, 1-2 sentences, in English, from Gershon's or the named company's voice
   "postIdeas": [ { "forCompany": string, "hook": string, "angle": string } ],
   "watch": [ { "company": string, "signal": string } ]
@@ -164,14 +166,14 @@ function parseIntel(text: string, samples: Sample[]): Intel | null {
       .slice(0, 6),
     actions: arr(raw.actions)
       .map((x) => x as Record<string, unknown>)
-      .map((x) => ({ action: str(x.action, 300), forCompany: str(x.forCompany, 80), why: str(x.why, 300), basedOn: str(x.basedOn, 200), priority: prio(x.priority) }))
+      .map((x) => ({ action: str(x.action, 300), forCompany: str(x.forCompany, 80), why: str(x.why, 300), basedOn: str(x.basedOn, 200), howToUse: str(x.howToUse, 300), priority: prio(x.priority) }))
       .filter((x) => x.action)
       .slice(0, 10),
     engage: arr(raw.engage)
       .map((x) => x as Record<string, unknown>)
       .map((x) => {
         const s = byId.get(Number(x.postId));
-        return s ? { company: s.company, post: s.text.slice(0, 160), how: str(x.how, 300), url: s.url } : null;
+        return s ? { company: s.company, post: s.text.slice(0, 160), how: str(x.how, 300), url: s.url, source: sourceOf(`#${s.id}`, samples) } : null;
       })
       .filter((x): x is Intel["engage"][number] => !!x && !!x.how)
       .slice(0, 5),
@@ -199,8 +201,8 @@ function fallbackIntel(r: CompetitiveReport, samples: Sample[], ownName = "Gersh
     const forCompany = s.watchedFor[0] || ownName;
     actions.push(
       s.kind === "PARTNER"
-        ? { action: `Comment on and share ${s.company}'s post from ${s.date}`, forCompany, why: `It is the partner post with the most engagement this week (${s.engagement}).`, basedOn: `#${s.id} ${s.company}`, priority: "medium" }
-        : { action: `Publish an answer to ${s.company}'s top post of the week, on the same subject, from our angle`, forCompany, why: `${s.engagement} engagements — the subject clearly works with this audience.`, basedOn: `#${s.id} ${s.company}`, priority: "high" },
+        ? { action: `Comment on and share ${s.company}'s post from ${s.date}`, forCompany, why: `It is the partner post with the most engagement this week (${s.engagement}).`, basedOn: `#${s.id} ${s.company}`, howToUse: `Add a comment that adds one fact from our side, then share it with a line on why it matters to our audience.`, priority: "medium" }
+        : { action: `Publish an answer to ${s.company}'s top post of the week, on the same subject, from our angle`, forCompany, why: `${s.engagement} engagements — the subject clearly works with this audience.`, basedOn: `#${s.id} ${s.company}`, howToUse: `Take the same subject and give our own answer or data point — do not name ${s.company}.`, priority: "high" },
     );
   }
   if (topTopic) actions.push({ action: `Plan at least one "${topTopic.label}" post this week`, forCompany: ownName, why: `${topTopic.share}% of competitor/partner posts this week were about it.`, basedOn: "topic mix", priority: "medium" });
@@ -208,7 +210,7 @@ function fallbackIntel(r: CompetitiveReport, samples: Sample[], ownName = "Gersh
     headline: topTopic ? `Competitors and partners focused on ${topTopic.label.toLowerCase()} this week` : "Not enough competitor or partner posts this week for insights",
     insights: [],
     actions,
-    engage: samples.filter((s) => s.kind === "PARTNER").slice(0, 3).map((s) => ({ company: s.company, post: s.text.slice(0, 160), how: "Like, comment with a point of view, and share it to the client's page.", url: s.url })),
+    engage: samples.filter((s) => s.kind === "PARTNER").slice(0, 3).map((s) => ({ company: s.company, post: s.text.slice(0, 160), how: "Like, comment with a point of view, and share it to the client's page.", url: s.url, source: sourceOf(`#${s.id}`, samples) })),
     postIdeas: [],
     watch: r.silent.slice(0, 4).map((c) => ({ company: c.name, signal: "Nothing collected for 2 weeks — check the page link or whether they stopped posting." })),
   };
@@ -345,7 +347,7 @@ export async function buildIntelligenceReport(orgId: string, opts: { refresh?: b
   const final = intel || fallbackIntel(competitive, samples, ownName);
   // Links are resolved on every build (never cached), so cached actions get them too.
   const ourId = new Map(oursRows.map((c) => [c.name.trim().toLowerCase(), c.id]));
-  final.actions = final.actions.map((a) => ({ ...a, links: actionLinks(a, samples, competitive, ourId) }));
+  final.actions = final.actions.map((a) => ({ ...a, links: actionLinks(a, samples, competitive, ourId), source: sourceOf(a.basedOn, samples) }));
   const level: Level = !intel ? "warn" : final.actions.some((a) => a.priority === "high") ? "critical" : "ok";
 
   // v4.70.0 — the day's actions become cards with a status (Promote / Network / Engage).
@@ -379,13 +381,15 @@ export function intelToCards(i: Intel, dayKey: string, ownName: string, ourId: M
     out.push({
       dayKey, pillar: pillarOf(a.action), priority: a.priority, forCompany, forCompanyId: idOf(forCompany),
       action: a.action, why: a.why, basedOn: a.basedOn, links: a.links || [], draft: null,
+      source: a.source || null, howToUse: a.howToUse || null,
       postUrl: a.links?.find((l) => /^https?:\/\/(www\.)?(linkedin\.com|x\.com|twitter\.com)/.test(l.href))?.href || null,
     });
   }
   for (const e of i.engage) {
     out.push({
       dayKey, pillar: "ENGAGE", priority: "medium", forCompany: ownName, forCompanyId: idOf(ownName),
-      action: `Comment on ${e.company}'s post`, why: `“${e.post}${e.post.length >= 160 ? "…" : ""}”`, basedOn: e.company,
+      action: `Comment on ${e.company}'s post`, why: e.source ? "" : `“${e.post}${e.post.length >= 160 ? "…" : ""}”`, basedOn: e.company,
+      source: e.source || null, howToUse: e.how ? "Post the comment below under the original post." : null,
       links: e.url ? [{ label: `Open ${e.company}'s post`, href: e.url }] : [], draft: e.how || null, postUrl: e.url,
     });
   }
@@ -454,7 +458,7 @@ export function renderIntelligence(r: IntelligenceReport, extra: { buttons?: str
         <div style="font-size:12px;color:#6b7280;">${pill(PRIO_LABEL[a.priority], PRIO_LEVEL[a.priority])} &nbsp;<b style="color:#111;">For ${esc(a.forCompany || r.ownName)}</b></div>
         <div style="font-size:15px;font-weight:700;margin-top:6px;line-height:1.4;">${n + 1}. ${esc(a.action)}</div>
         ${a.why ? `<div style="font-size:13px;color:#374151;margin-top:4px;line-height:1.45;">${esc(a.why)}</div>` : ""}
-        ${a.basedOn ? `<div style="font-size:12px;color:#9ca3af;margin-top:4px;">Based on: ${esc(a.basedOn)}</div>` : ""}
+        ${a.source || a.howToUse ? sourceHtml(a.source, a.howToUse) : a.basedOn ? `<div style="font-size:12px;color:#9ca3af;margin-top:4px;">Based on: ${esc(a.basedOn)}</div>` : ""}
         ${linksHtml(a.links)}
         ${extra.buttons?.[n] || ""}
       </div>`,
