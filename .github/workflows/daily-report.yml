@@ -10,7 +10,7 @@ name: Daily progress report
 
 on:
   schedule:
-    - cron: '0 12 * * *'
+    - cron: '41 11 * * *'   # off the hour: GitHub delays/drops :00 runs (11-30 fix)
   workflow_dispatch:
 
 jobs:
