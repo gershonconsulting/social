@@ -35,3 +35,4 @@ Last deploy request for publish.gershon.ai (gershonconsulting/publish@main)
 2026-11-27T01:10Z v0.29.0 Knowledge Base content folder links, PR #55 (publish@effeef9) - by Claude (auto-merge rule: internal KB UI, no schema change, 185/185 tsc clean)
 2026-11-27T16:12Z v0.30.0 Approvals: saved selections in any status and reusable link history, PR #56 (publish@40255ab) - user requested production
 2026-11-30 v0.31.0 publish@ebb3a45 editable approvals (PR #57)
+2026-12-01 v0.33.0 publish@af0c263 (also ships v0.32.0) — review emails show the post with its picture
