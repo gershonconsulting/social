@@ -1,3 +1,4 @@
+import type { ActionSource } from "./source";
 /**
  * Action cards (v4.70.0) — the Competitive / Intelligence reports turned into
  * things to DO, per workspace.
@@ -42,6 +43,9 @@ export type ActionCard = {
   createdAt: string;
   doneAt: string | null;
   dismissedAt: string | null;
+  /** v4.91.0: the collected post behind the action (who, Competitor/Partner, original text) + how to use it. */
+  source?: ActionSource | null;
+  howToUse?: string | null;
   /** Publish ContentItem id once the draft was sent there. */
   publishItemId: string | null;
 };
@@ -110,7 +114,7 @@ export async function recordCards(orgId: string, fresh: NewCard[]): Promise<Acti
     const id = cardId(n.dayKey, n.pillar, n.action);
     const prev = byId.get(id);
     const card: ActionCard = prev
-      ? { ...prev, links: n.links, forCompanyId: prev.forCompanyId || n.forCompanyId, draft: prev.draft || n.draft }
+      ? { ...prev, links: n.links, source: n.source ?? prev.source ?? null, howToUse: n.howToUse ?? prev.howToUse ?? null, forCompanyId: prev.forCompanyId || n.forCompanyId, draft: prev.draft || n.draft }
       : { ...n, id, status: "open", createdAt: now, doneAt: null, dismissedAt: null, publishItemId: null };
     byId.set(id, card);
     if (!out.some((c) => c.id === id)) out.push(card);

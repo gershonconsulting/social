@@ -2,6 +2,14 @@
 
 Last updated: 2026-12-01
 
+## v4.91.0 — Competitive report e-mail: new subject, clearer structure, source-only links (2026-12-01)
+- Olivier: subject "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — <Major highlights> — <date>" ✅ `src/lib/reports/ops/competitive-subject.ts` (person = workspace's first active admin; dropped on Gershon's own workspace; "⚠ " when nothing posted). Review-hold prefix moved from the subject to a yellow note at the top of the body.
+- ✅ Body in 5 numbered parts: Major highlights → Suggested actions → What they posted → Company by company → Collection data.
+- ✅ No Draft it / Done / Dismiss buttons in Competitive or Intelligence e-mails (the /actions page still has them).
+- ✅ Client workspaces (no access to Social yet): no link into social.gershon.ai — only links to the source posts.
+- ✅ Every action shows its source ("Source: Cradle · Competitor · LinkedIn · date"), the original post text and "How to use it" (`src/lib/actions/source.ts`; AI prompt asks for #id + howToUse; Intelligence cache key ops_intel:v4).
+- Tests: tests/competitive-subject.test.mts, tests/action-source.test.mts. ❌ Not yet seen on a real Friday send.
+
 ## v4.90.0 — Promote feed: posts published through Publish only (2026-12-01)
 - Olivier: "Valos — we are collecting all posts, not just the posts we created. We should only use Publish from December on."
 - ✅ GET /api/report/promote?resource=published&clientId=&from=&to= (same PROMOTE_API_KEY): ScheduledPost POSTED per ET day + per platform; engagement from the matching collected SocialPost (LinkedIn activity id / X status id). Pure logic `src/lib/promote/published.ts`, tests/promote-published.test.mts. Read-only.

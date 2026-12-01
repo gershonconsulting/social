@@ -169,7 +169,8 @@ export function page(opts: {
   title: string;
   subtitle: string;
   body: string;
-  cta: { href: string; label: string };
+  /** v4.91.0: optional — client e-mails carry no link into the platform (clients have no access yet). */
+  cta?: { href: string; label: string };
   /**
    * v4.70.0: false for a workspace other than Gershon's. The sibling links open
    * Gershon's own internal reports, and the "GC" label is Gershon-internal.
@@ -190,9 +191,9 @@ export function page(opts: {
     ${internal ? `<div style="font-size:12px;margin-top:10px;line-height:1.7;">${siblings(opts.kind)}</div>` : ""}
   </div>
   ${opts.body.replace(/#FE1B04/gi, RED)}
-  <div style="padding:18px 24px;background:#ffffff;text-align:center;border-top:1px solid ${BORDER};">
+  ${opts.cta ? `<div style="padding:18px 24px;background:#ffffff;text-align:center;border-top:1px solid ${BORDER};">
     <a href="${opts.cta.href}" style="display:inline-block;padding:11px 22px;background:${RED};color:#ffffff;font-weight:700;font-size:13px;text-decoration:none;border-radius:8px;">${esc(opts.cta.label)} →</a>
-  </div>
+  </div>` : ""}
   ${sourceLine(opts.source || `${host} (Social app database)`, new Date(), `app v${esc(APP_VERSION)}`)}
 </div></body></html>`;
 }

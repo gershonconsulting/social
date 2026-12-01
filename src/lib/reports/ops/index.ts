@@ -9,8 +9,7 @@ import { buildPostingReport, renderPosting, postingSubject } from "./posting";
 import { buildCompetitiveReport, renderCompetitive, competitiveSubject } from "./competitive";
 import { buildIntelligenceReport, renderIntelligence, intelligenceSubject, INTEL_TO } from "./intelligence";
 import { deliver, SITE, WORKSPACE_FROM, type DeliveryResult, type OpsKind } from "./shell";
-import { cardButtonsHtml, cardsEmailHtml, resultsEmailHtml } from "@/lib/actions/render";
-import { cardId, pillarOf } from "@/lib/actions/store";
+import { cardsEmailHtml, resultsEmailHtml } from "@/lib/actions/render";
 import { buildResults } from "@/lib/actions/results";
 import { workspaceLabel } from "../report-subject";
 import { isClientReportDay } from "./weekly";
@@ -36,6 +35,20 @@ async function workspaceName(orgId: string): Promise<string | undefined> {
   }
 }
 
+/** v4.91.0: the client contact named in the subject — the workspace's first active admin (e.g. "Amos Lee"). */
+async function workspacePerson(orgId: string): Promise<string | undefined> {
+  try {
+    const u = await rawDb.user.findFirst({
+      where: { organizationId: orgId, isActive: true, pendingApproval: false, role: "ADMIN" },
+      orderBy: { createdAt: "asc" },
+      select: { name: true },
+    });
+    return u?.name?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: boolean; actionLinks?: boolean } = {}): Promise<Built> {
   // v4.70.0 review: the public (no-session) preview must never carry signed Done/Dismiss links.
   const withLinks = opts.actionLinks !== false;
@@ -50,29 +63,27 @@ export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: 
   }
   if (kind === "intelligence") {
     const r = await buildIntelligenceReport(org, opts);
-    // v4.70.0: Draft it / Done / Dismiss under every action.
-    const buttons = await Promise.all(
-      r.intel.actions.map(async (a) => {
-        const c = r.cards.find((x) => x.id === cardId(r.dayKey, pillarOf(a.action), a.action));
-        return c && withLinks ? cardButtonsHtml(org, c).catch(() => "") : "";
-      }),
-    );
-    return { kind, dayKey: r.dayKey, subject: intelligenceSubject(r, ws), html: renderIntelligence(r, { buttons }), data: r };
+    // v4.91.0 — Olivier 2026-12-01: no Draft it / Done / Dismiss buttons in report e-mails.
+    void withLinks;
+    return { kind, dayKey: r.dayKey, subject: intelligenceSubject(r, ws), html: renderIntelligence(r, { buttons: [] }), data: r };
   }
   // Competitive carries the week's suggested actions (same daily-cached Intelligence run),
   // as cards with one-click buttons (v4.70.0) and what happened with last week's.
   const intel = await buildIntelligenceReport(org, opts).catch(() => null);
   const r = intel?.competitive || (await buildCompetitiveReport(org));
-  const cardsHtml = intel?.cards.length && withLinks ? await cardsEmailHtml(org, intel.cards).catch(() => "") : "";
+  const isPrimary = intel?.isPrimary ?? org === (await primaryOrgId());
+  // v4.91.0: no action buttons; a client workspace's e-mail links only to source posts.
+  const cardsHtml = intel?.cards.length ? await cardsEmailHtml(org, intel.cards, 9, { buttons: false, sourceOnly: !isPrimary }).catch(() => "") : "";
   const resultsHtml = await buildResults(org).then(resultsEmailHtml).catch(() => "");
   const html = renderCompetitive(r, {
     actions: intel?.intel.actions,
     cardsHtml: cardsHtml || undefined,
     resultsHtml: resultsHtml || undefined,
     ownName: intel?.ownName,
-    isPrimary: intel?.isPrimary,
+    isPrimary,
   });
-  return { kind, dayKey: r.dayKey, subject: competitiveSubject(r, ws), html, data: r };
+  const person = isPrimary ? undefined : await workspacePerson(org);
+  return { kind, dayKey: r.dayKey, subject: competitiveSubject(r, ws, person), html, data: r };
 }
 
 /**
@@ -168,8 +179,10 @@ export async function sendWorkspaceCompetitive(orgId: string, opts: { force?: bo
   // review them". While the hold is on (default), a client workspace's report goes to
   // report@ for review, never to the client's admins.
   if (!opts.to && (await clientReportsHeld())) {
-    const subject = `[REVIEW — not sent to client] ${b.subject} (would go to ${w.to.join(", ")})`;
-    return [await deliver("competitive", b.dayKey, subject, b.html, { force: opts.force, to: CLIENT_REVIEW_TO, sentKey: `competitive-review:${w.id}:${b.dayKey}`, from: WORKSPACE_FROM })];
+    // v4.91.0: subject stays clean (standard 2026-12-01); the hold note goes at the top of the body.
+    const note = `<div style="max-width:680px;margin:0 auto;padding:10px 24px;background:#fef3c7;color:#92400e;font-family:Arial,Helvetica,sans-serif;font-size:12px;">Held for review — not sent to the client. Would go to ${w.to.map((x) => x.replace(/[<>&"]/g, "")).join(", ")}.</div>`;
+    const html = b.html.replace(/<body([^>]*)>/, `<body$1>${note}`);
+    return [await deliver("competitive", b.dayKey, b.subject, html, { force: opts.force, to: CLIENT_REVIEW_TO, sentKey: `competitive-review:${w.id}:${b.dayKey}`, from: WORKSPACE_FROM })];
   }
   return [await deliver("competitive", b.dayKey, b.subject, b.html, { force: opts.force, to: opts.to || w.to.join(","), sentKey: `competitive:${w.id}:${b.dayKey}`, from: WORKSPACE_FROM })];
 }

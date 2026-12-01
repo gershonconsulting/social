@@ -1,0 +1,38 @@
+// Pure unit test, no DB: npx tsx tests/competitive-subject.test.mts
+// Olivier 2026-12-01: "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — Major Highlights — date"
+import assert from "node:assert/strict";
+import * as M from "../src/lib/reports/ops/competitive-subject";
+const { competitiveSubjectLine, majorHighlights, subjectDate } = ((M as any).competitiveSubjectLine ? M : (M as any).default) as typeof M;
+
+const base = {
+  dayKey: "2026-12-04",
+  level: "ok" as const,
+  companies: { competitors: 9, partners: 2 },
+  week: { published: 14, topics: [{ label: "Other", count: 9 }, { label: "Events", count: 5 }] },
+  weekly: [{ total: 20 }, { total: 10 }],
+  rows: [
+    { name: "Vizgen", collectedWeek: 6, publishedWeek: 6, collectedPrevWeek: 3 },
+    { name: "10x Genomics", collectedWeek: 8, publishedWeek: 8, collectedPrevWeek: 4 },
+    { name: "Leica", collectedWeek: 0, publishedWeek: 0, collectedPrevWeek: 0 },
+  ],
+  silent: [{ name: "Leica", collectedWeek: 0, publishedWeek: 0, collectedPrevWeek: 0 }],
+};
+
+assert.equal(subjectDate("2026-12-04"), "Dec 4, 2026");
+assert.deepEqual(majorHighlights(base), [
+  "14 posts from 2/11 competitors & partners",
+  "Most active: 10x Genomics (8)",
+  "Top topic: Events",
+  "Up 100% on last week",
+  "1 company silent 2 weeks",
+]);
+assert.equal(
+  competitiveSubjectLine(base, "Meteor Biotech", "Amos Lee"),
+  "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — 14 posts from 2/11 competitors & partners · Most active: 10x Genomics (8) · Top topic: Events — Dec 4, 2026",
+);
+// No person (Gershon's own workspace) → that part is dropped, not left empty.
+assert.ok(competitiveSubjectLine(base, "Gershon Consulting").startsWith("Social by Gershon.ai — Gershon Consulting — Competitive report — "));
+// Nothing posted → problem flagged with ⚠.
+const empty = { ...base, level: "critical" as const, week: { published: 0, topics: [] }, rows: base.rows.map((r) => ({ ...r, publishedWeek: 0 })), weekly: [{ total: 0 }, { total: 0 }] };
+assert.ok(competitiveSubjectLine(empty, "Meteor Biotech", "Amos Lee").includes("Competitive report — ⚠ No competitor or partner post this week"));
+console.log("ok: competitive subject 5/5");

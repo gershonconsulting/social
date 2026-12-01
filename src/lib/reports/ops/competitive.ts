@@ -16,7 +16,8 @@ import { etDayKey, etDayShort, etMidnight } from "../et-days";
 import { postsCollectedOn } from "../collection-day";
 import type { Intel } from "./intelligence";
 import { banner, esc, etKeyOf, fmt, kpis, page, pill, section, shortDay, SITE, table, TD, TDR, TH, THR, type Level } from "./shell";
-import { socialSubject } from "@/lib/email/subject";
+import { sourceHtml } from "@/lib/actions/source";
+import { competitiveSubjectLine, majorHighlights } from "./competitive-subject";
 
 /** Generic topics — fits any industry (the VALOS-specific set lives in lib/competitors/analyze.ts). */
 export const TOPICS: Array<{ key: string; label: string; re: RegExp }> = [
@@ -370,8 +371,11 @@ export function renderCompetitive(r: CompetitiveReport, extra: CompetitiveExtra 
     for (const k of keys) groups.set(k, [...(groups.get(k) || []), c]);
   }
   const groupOrder = Array.from(groups.keys()).sort((a, b) => (a === OWN ? -1 : b === OWN ? 1 : a.localeCompare(b)));
+  // v4.91.0 — Olivier 2026-12-01: clients have no access to Social yet → a client
+  // workspace's e-mail links only to the sources (the posts), never into the platform.
+  const appLinks = extra.isPrimary !== false;
   const rowHtml = (c: CompanyRow) => `<tr>
-      <td ${TD}><a href="${SITE}/clients/${c.id}" style="color:#111;font-weight:700;text-decoration:none;">${esc(c.name)}</a>
+      <td ${TD}>${appLinks ? `<a href="${SITE}/clients/${c.id}" style="color:#111;font-weight:700;text-decoration:none;">${esc(c.name)}</a>` : `<b>${esc(c.name)}</b>`}
         <div style="font-size:11px;color:#9ca3af;">${c.kind === "PARTNER" ? "Partner" : "Competitor"}</div></td>
       <td ${TDR}><b>${c.publishedWeek}</b></td>
       <td ${TDR}>${c.collectedWeek}</td>
@@ -389,6 +393,7 @@ export function renderCompetitive(r: CompetitiveReport, extra: CompetitiveExtra 
       .join(""),
   );
 
+  const srcLinks = (ls?: Array<{ href: string; label: string }>) => (ls || []).filter((l) => appLinks || !l.href.startsWith(SITE));
   const acts = extra.actions || [];
   const actionsHtml = extra.cardsHtml
     ? extra.cardsHtml
@@ -399,52 +404,57 @@ export function renderCompetitive(r: CompetitiveReport, extra: CompetitiveExtra 
           (a, n) => `<div style="padding:10px 0;border-bottom:1px solid #f1f1f1;">
         <div style="font-size:12px;color:#6b7280;">${pill(a.priority.toUpperCase(), a.priority === "high" ? "critical" : a.priority === "medium" ? "warn" : "ok")} &nbsp;<b style="color:#111;">For ${esc(a.forCompany || ownName)}</b></div>
         <div style="font-size:14px;font-weight:700;margin-top:5px;line-height:1.4;">${n + 1}. ${esc(a.action)}</div>
-        ${a.basedOn ? `<div style="font-size:12px;color:#9ca3af;margin-top:3px;">Based on: ${esc(a.basedOn)}</div>` : ""}
-        ${a.links?.length ? `<div style="font-size:12px;margin-top:6px;">${a.links.map((l) => `<a href="${esc(l.href)}" style="color:#FE1B04;margin-right:12px;white-space:nowrap;">${esc(l.label)} →</a>`).join("")}</div>` : ""}
+        ${a.source || a.howToUse ? sourceHtml(a.source, a.howToUse) : a.basedOn ? `<div style="font-size:12px;color:#9ca3af;margin-top:3px;">Based on: ${esc(a.basedOn)}</div>` : ""}
+        ${srcLinks(a.links).length ? `<div style="font-size:12px;margin-top:6px;">${srcLinks(a.links).map((l) => `<a href="${esc(l.href)}" style="color:#FE1B04;margin-right:12px;white-space:nowrap;">${esc(l.label)} →</a>`).join("")}</div>` : ""}
       </div>`,
         )
         .join("") +
-      (extra.isPrimary !== false
+      (appLinks
         ? `<div style="margin-top:10px;font-size:13px;"><a href="${SITE}/api/report/ops?kind=intelligence" style="color:#FE1B04;font-weight:700;">See every action in the Intelligence report →</a></div>`
         : "")
     : "";
 
+  // v4.91.0 — Olivier 2026-12-01 "the structure of the email is not clear enough":
+  // 1 highlights → 2 actions → 3 what they posted → 4 company by company → 5 collection data.
+  const hl = majorHighlights(r);
+  const highlightsHtml = `<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6;">${hl
+    .map((h) => `<li style="${h.startsWith("⚠ ") ? "color:#b91c1c;font-weight:700;" : ""}">${esc(h)}</li>`)
+    .join("")}</ul>`;
   const body =
     head +
-    kpis([
-      { label: `Collected ${shortDay(y.key)}`, value: String(y.total), level: y.total ? "ok" : "critical" },
-      { label: "Collected this week", value: String(w0.total), hint: `last week ${w1.total}` },
-      { label: "Published this week", value: String(wk.published), hint: "by competitors & partners" },
-      { label: "Silent 2 weeks", value: String(r.silent.length), level: r.silent.length ? "warn" : "ok" },
-    ]) +
+    section("1. Major highlights", highlightsHtml) +
     (actionsHtml
-      ? section(
-          "Suggested actions",
-          actionsHtml,
-          extra.cardsHtml
-            ? "What to do this week from what competitors and partners posted, in the three pillars. One click marks an action done or dismisses it; “Draft it” writes the post, comment or note for you."
-            : "What to do this week from what competitors and partners posted — click through to the post or the company.",
-        )
-      : "") +
+      ? section("2. Suggested actions", actionsHtml, "What to do this week from what competitors and partners posted — click through to the post or the company.")
+      : section("2. Suggested actions", `<span style="color:#9ca3af;font-size:13px;">No action suggested this week.</span>`)) +
+    section("3. What they posted — this week", topicTable + `<div style="margin-top:14px;font-size:13px;font-weight:700;">Posts that got the most engagement</div>` + topPosts, `${wk.published} posts published by competitors and partners in the last 7 days.`) +
+    section("4. Company by company", companyTable) +
     (extra.resultsHtml ? section("Last week's actions — what happened", extra.resultsHtml, "Posts and engagement of the company after each action marked done, next to its usual week.") : "") +
-    section("Collected every day — last 7 days", dailyTable, "When the Chrome extension brought the posts in.") +
-    section("Collected every week — last 4 weeks", weeklyTable) +
-    section("What they post about — this week", topicTable, `${wk.published} posts published by competitors and partners in the last 7 days.`) +
-    section("Top hashtags", chips(wk.hashtags, "#")) +
-    section("Most used words", chips(wk.keywords)) +
-    section("Posts that got the most engagement", topPosts) +
-    section("Company by company", companyTable);
+    section(
+      "5. Collection data",
+      kpis([
+        { label: `Collected ${shortDay(y.key)}`, value: String(y.total), level: y.total ? "ok" : "critical" },
+        { label: "Collected this week", value: String(w0.total), hint: `last week ${w1.total}` },
+        { label: "Published this week", value: String(wk.published), hint: "by competitors & partners" },
+        { label: "Silent 2 weeks", value: String(r.silent.length), level: r.silent.length ? "warn" : "ok" },
+      ]) +
+        `<div style="margin-top:12px;font-size:13px;font-weight:700;">Every day — last 7 days</div>` + dailyTable +
+        `<div style="margin-top:12px;font-size:13px;font-weight:700;">Every week — last 4 weeks</div>` + weeklyTable +
+        `<div style="margin-top:12px;font-size:13px;font-weight:700;">Top hashtags</div>` + chips(wk.hashtags, "#") +
+        `<div style="margin-top:12px;font-size:13px;font-weight:700;">Most used words</div>` + chips(wk.keywords),
+      "When the Chrome extension brought the posts in.",
+    );
 
   return page({
     kind: "competitive",
     title: "Social Competitive Report",
     subtitle: `Competitors & partners — ${r.dayShort}, the last 7 days and the last 4 weeks`,
     body,
-    cta: extra.cardsHtml ? { href: `${SITE}/actions`, label: "Open your actions" } : { href: `${SITE}/clients`, label: "Open the companies" },
+    cta: appLinks ? { href: `${SITE}/clients`, label: "Open the companies" } : undefined,
     internal: extra.isPrimary !== false,
   });
 }
 
-export function competitiveSubject(_r: CompetitiveReport, workspace?: string): string {
-  return socialSubject(workspace, "Competitive report");
+/** v4.91.0 — "Social by Gershon.ai — <Workspace> — <Person> — Competitive report — <Major highlights> — <date>". */
+export function competitiveSubject(r: CompetitiveReport, workspace?: string, person?: string): string {
+  return competitiveSubjectLine(r, workspace, person);
 }
