@@ -3,7 +3,7 @@ on:
   schedule:
     # 14:00 UTC = 10:00 ET — one hour after the daily digest (13:00 UTC), so the
     # day's collection has had all morning to land before we judge staleness.
-    - cron: '0 14 * * *'
+    - cron: '47 13 * * *'   # off the hour (11-30 fix)
   workflow_dispatch:
     # Allow manual trigger from the GitHub Actions UI (use this to test the send path).
 
