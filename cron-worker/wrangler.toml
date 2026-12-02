@@ -1,0 +1,14 @@
+# Cloudflare Worker "gershon-social-cron": calls social.gershon.ai's daily brief on a Cloudflare
+# Cron Trigger (Pages has no cron; GitHub scheduled workflows run late or not at all).
+# Deploy from this folder:  wrangler deploy   then   wrangler secret put CRON_SECRET
+# (or create the Worker in the Cloudflare dashboard, paste worker.mjs, add the cron and the secret).
+name = "gershon-social-cron"
+main = "worker.mjs"
+compatibility_date = "2026-10-01"
+workers_dev = false
+
+[triggers]
+# Must match the keys of SCHEDULE in worker.mjs exactly.
+crons = ["41 11 * * *", "43 12 * * *"]
+
+# Secret (not in git): CRON_SECRET = same value as the gershoncrm-social Pages project's CRON_SECRET.
