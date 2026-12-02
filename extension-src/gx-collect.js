@@ -28,6 +28,10 @@
   var FIRST_RUN_ALARM = "social-first-run";
   var STALE_AFTER_H = 26;
   var WIN_KEY = "collectWindowId";
+  // 0.29.0: no run may hold the queue longer than this. 2026-12-02 one stuck
+  // run blocked the daily collection, the catch-up and every "Collect" click
+  // behind it for hours. A full run of ~250 companies takes about 2-3 hours.
+  var RUN_MAX_MS = 5 * 3600 * 1000;
 
   var win = { id: null };
   var running = 0;
@@ -132,7 +136,17 @@
     var result;
     try {
       if (!win.id) await openWindow();
-      result = await originalRun(opts);
+      var timer;
+      result = await Promise.race([
+        originalRun(opts),
+        new Promise(function (resolve) {
+          timer = setTimeout(function () {
+            resolve({ ok: false, totalUpserted: 0, totalFailed: 0, accountCount: 0, badPlatforms: [],
+              ingestErrors: ["The collection ran longer than " + Math.round(RUN_MAX_MS / 3600000) + " hours and was stopped. What was collected before that is saved."] });
+          }, RUN_MAX_MS);
+        })
+      ]);
+      clearTimeout(timer);
     } finally {
       running--;
       if (!running) {
@@ -152,6 +166,7 @@
 
   // 0.19.0: lets gx-remote.js wait while a collection is already running.
   self.gxCollectRunning = function () { return running > 0; };
+  self.gxRunMaxMs = RUN_MAX_MS;
 
   self.runFullSync = function (opts) {
     var p = queue.then(function () { return guardedRun(opts); });

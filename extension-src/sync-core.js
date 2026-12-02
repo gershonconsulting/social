@@ -29,6 +29,18 @@ const PLATFORMS = [
 
 const POST_NAV_SETTLE_MS = 5500;
 const NAV_TIMEOUT_MS = 25000;
+// 0.29.0: one company's scrape may not hold the run forever. 2026-12-02 a
+// scrape that never returned left the collector stuck for hours, with every
+// later collection waiting behind it. A normal scrape takes well under a
+// minute; a "full history" (deep) one scrolls 8x further.
+const SCRAPE_TIMEOUT_MS = 180000;
+const DEEP_SCRAPE_TIMEOUT_MS = 900000;
+const FETCH_TIMEOUT_MS = 120000;
+// 0.29.0: results go to the server a few companies at a time, as the run goes.
+// One request for the whole run (250+ companies) ran out of the server's
+// database budget partway through, so only the first companies in the list
+// (campaigns, Gershon) were ever saved; and a run cut short lost everything.
+const INGEST_CHUNK = 5;
 const SCROLL_PASSES = 6;
 
 async function attemptLinkedInAutoLogin(tabId, runLog) {
@@ -226,7 +238,7 @@ async function captureOne(p, origin, runLog) {
 }
 
 async function fetchClients(origin) {
-  const r = await fetch(origin + "/api/extension/clients", { cache: "no-store" });
+  const r = await fetchWithTimeout(origin + "/api/extension/clients", { cache: "no-store" });
   if (!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
   if (!j || !j.success) throw new Error((j && j.error) || "rejected");
@@ -497,6 +509,24 @@ function twitterDomScraper(scrollPasses) {
 // instead of failing the rest of the run. `holder.tabId` is updated in place.
 const TAB_GONE_RE = /No tab with id|Frame with ID \d+ was removed|No frame with id|Cannot access contents of the page|The tab was closed|Tabs cannot be edited right now/i;
 self.gxTabGone = function (err) { return !!err && TAB_GONE_RE.test(String(err)); };
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise(function (_, reject) { timer = setTimeout(function () { reject(new Error(message)); }, ms); })
+  ]).finally(function () { clearTimeout(timer); });
+}
+self.gxWithTimeout = withTimeout;
+
+function fetchWithTimeout(url, init) {
+  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const p = fetch(url, Object.assign({}, init || {}, ctl ? { signal: ctl.signal } : {}));
+  return withTimeout(p, FETCH_TIMEOUT_MS, "timed out after " + Math.round(FETCH_TIMEOUT_MS / 1000) + "s").catch(function (e) {
+    if (ctl) { try { ctl.abort(); } catch (x) {} }
+    throw e;
+  });
+}
+
 async function scrapeKeepingTab(holder, targetUrl, scrapeFunc, runLog, label, passes) {
   let r = await navigateAndScrape(holder.tabId, targetUrl, scrapeFunc, runLog, label, passes);
   if (r && self.gxTabGone(r.error)) {
@@ -539,11 +569,21 @@ async function navigateAndScrape(tabId, targetUrl, scrapeFunc, runLog, label, pa
     } catch (e) {}
   }
   try {
-    const exec = await chrome.scripting.executeScript({
-      target: { tabId: tabId },
-      func: scrapeFunc,
-      args: [passes || SCROLL_PASSES]
-    });
+    const limit = (passes || SCROLL_PASSES) > SCROLL_PASSES ? DEEP_SCRAPE_TIMEOUT_MS : SCRAPE_TIMEOUT_MS;
+    let exec;
+    try {
+      exec = await withTimeout(chrome.scripting.executeScript({
+        target: { tabId: tabId },
+        func: scrapeFunc,
+        args: [passes || SCROLL_PASSES]
+      }), limit, "SCRAPE_TIMEOUT");
+    } catch (te) {
+      if (!(te && te.message === "SCRAPE_TIMEOUT")) throw te;
+      // Leave the stuck page so its script stops; the next company navigates anyway.
+      try { await chrome.tabs.update(tabId, { url: "about:blank" }); } catch (e) {}
+      runLog.push({ at: Date.now(), step: label + ":scrape-timeout", detail: { ms: limit } });
+      return { posts: [], error: "the page did not finish loading its posts within " + Math.round(limit / 60000) + " min (skipped, will retry next run)" };
+    }
     const result = (exec && exec[0] && exec[0].result) || { posts: [], error: "no scrape result" };
     runLog.push({
       at: Date.now(),
@@ -561,10 +601,10 @@ async function navigateAndScrape(tabId, targetUrl, scrapeFunc, runLog, label, pa
 
 async function ingest(origin, results) {
   if (!results.length) return { totalUpserted: 0, totalAttempts: 0, failed: 0, perClient: [] };
-  const r = await fetch(origin + "/api/extension/ingest", {
+  const r = await fetchWithTimeout(origin + "/api/extension/ingest", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ results: results, source: "extension-v0.10.7" })
+    body: JSON.stringify({ results: results, source: "extension-v" + chrome.runtime.getManifest().version })
   });
   if (!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
@@ -633,6 +673,40 @@ async function runFullSync(opts) {
   const liResults = [];
   const twResults = [];
 
+  let totalUpserted = 0;
+  let totalFailed = 0;
+  const ingestErrors = [];
+  let pending = [];
+  let chunks = 0;
+  async function flush() {
+    if (!pending.length) return;
+    const batch = pending;
+    pending = [];
+    chunks++;
+    try {
+      const out = await ingest(origin, batch);
+      totalUpserted += out.totalUpserted || 0;
+      totalFailed += out.failed || 0;
+      if (Array.isArray(out.perClient)) {
+        for (const pc of out.perClient) {
+          if (pc.error) {
+            const label = pc.platform === "TWITTER" ? "X" : pc.platform;
+            ingestErrors.push(label + ": " + pc.error);
+          }
+        }
+      }
+      runLog.push({ at: Date.now(), step: "ingest:chunk", detail: { n: chunks, results: batch.length, upserted: out.totalUpserted || 0 } });
+    } catch (e) {
+      ingestErrors.push("ingest: " + ((e && e.message) || e));
+      runLog.push({ at: Date.now(), step: "ingest:chunk-FAILED", detail: { n: chunks, results: batch.length, error: String((e && e.message) || e).slice(0, 200) } });
+    }
+  }
+  async function keep(list, item) {
+    list.push(item);
+    pending.push(item);
+    if (pending.length >= INGEST_CHUNK) await flush();
+  }
+
   if (liClients.length && captureResults.LINKEDIN.tabId) {
     onProgress("Scraping LinkedIn (" + liClients.length + " companies)…", "info");
     for (let i = 0; i < liClients.length; i++) {
@@ -643,7 +717,7 @@ async function runFullSync(opts) {
       const liPath = c.linkedin.kind === "showcase" ? "showcase" : "company";
       const url = "https://www.linkedin.com/" + liPath + "/" + encodeURIComponent(c.linkedin.vanity) + "/posts/?feedView=all";
       const r = await scrapeKeepingTab(captureResults.LINKEDIN, url, linkedinDomScraper, runLog, "LINKEDIN:" + c.linkedin.vanity, passes);
-      liResults.push({
+      await keep(liResults, {
         clientId: c.id,
         connectionId: c.linkedin.connectionId,
         platform: "LINKEDIN",
@@ -660,7 +734,7 @@ async function runFullSync(opts) {
       onProgress("X: @" + c.twitter.handle + " (" + (i + 1) + "/" + twClients.length + ")…", "info");
       const url = "https://x.com/" + encodeURIComponent(c.twitter.handle);
       const r = await scrapeKeepingTab(captureResults.TWITTER, url, twitterDomScraper, runLog, "TWITTER:@" + c.twitter.handle, passes);
-      twResults.push({
+      await keep(twResults, {
         clientId: c.id,
         connectionId: c.twitter.connectionId,
         platform: "TWITTER",
@@ -670,28 +744,7 @@ async function runFullSync(opts) {
     }
   }
 
-  let totalUpserted = 0;
-  let totalFailed = 0;
-  const ingestErrors = [];
-
-  const allResults = liResults.concat(twResults);
-  if (allResults.length) {
-    try {
-      const out = await ingest(origin, allResults);
-      totalUpserted += out.totalUpserted || 0;
-      totalFailed += out.failed || 0;
-      if (Array.isArray(out.perClient)) {
-        for (const pc of out.perClient) {
-          if (pc.error) {
-            const label = pc.platform === "TWITTER" ? "X" : pc.platform;
-            ingestErrors.push(label + ": " + pc.error);
-          }
-        }
-      }
-    } catch (e) {
-      ingestErrors.push("ingest: " + ((e && e.message) || e));
-    }
-  }
+  await flush();
 
   if (captureResults.LINKEDIN && captureResults.LINKEDIN.tabId) {
     try { await chrome.tabs.remove(captureResults.LINKEDIN.tabId); } catch (e) {}
