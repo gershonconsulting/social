@@ -3,8 +3,8 @@
  *
  * Same rule as the Dashboard (v4.10.0), kept here so every page that shows a
  * company status agrees with it:
- *   Silent         no post in 30+ days (or never)
- *   Not collected  LinkedIn or X failed / expired on the last run
+ *   Silent         no post in 30+ days (or never — but only once we have read the page)
+ *   Not collected  LinkedIn or X failed / expired on the last run, or never read yet
  *   Setup          no LinkedIn or X page linked at all
  *   Slowing        last post 15–30 days ago
  *   On track       everything else
@@ -57,10 +57,20 @@ export function judge(input: {
   networks: string[];        // collected networks this company has (LINKEDIN / TWITTER)
   brokenNetworks: string[];  // of those, which failed / expired
   postsThisMonth?: number;
+  /** v4.93.3: true when none of the company's LinkedIn / X links has ever been read (lastSyncAt empty). */
+  neverCollected?: boolean;
 }): { verdict: Verdict; reason: string } {
   if (!input.active) return { verdict: "paused", reason: "Not being tracked right now." };
   if (input.networks.length === 0) {
     return { verdict: "setup", reason: "No LinkedIn or X page linked, so nothing is collected." };
+  }
+  // v4.93.3 — no post in our database is NOT proof the company never posted:
+  // a page we have never read has no posts either. Say so instead of "Silent".
+  if (input.neverCollected && input.daysSince >= NEVER) {
+    return {
+      verdict: "collection",
+      reason: "Never collected yet — we have not read this page, so we cannot tell whether it posts.",
+    };
   }
   if (input.daysSince > 30) {
     return {
@@ -88,3 +98,8 @@ export const NEXT_STEP: Record<Verdict, string | null> = {
   ok: null,
   paused: null,
 };
+
+/** v4.93.3: true when the company has links but none of them was ever read. */
+export function neverCollected(conns: Array<{ lastSyncAt?: string | Date | null }>): boolean {
+  return conns.length > 0 && conns.every((c) => !c.lastSyncAt);
+}
