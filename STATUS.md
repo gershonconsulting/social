@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-02
 
+## v4.93.2 — Start and check a client workspace's collection from Gershon (2026-12-02)
+- Olivier: "Make sure we collect content for all the existing companies" (Valos, LinkedIn only for now; Valos has no working X account).
+- ✅ /api/admin/workspaces/collectors: POST { orgId } queues a collection of every company in that workspace (picked up by its own Chrome collector within a minute); GET now gives per company/platform post count, newest post, last saved and saved in the last 24 h.
+
 ## v4.93.1 — See a client workspace's collectors (2026-12-02)
 - ✅ GET /api/admin/workspaces/collectors?orgId= (platform admin, read-only): that workspace's Chrome collectors (version, last check-in, listening), recent collection jobs, and last read per company/platform. /api/collect/queue only shows your own workspace, so Dmitri's Flexidesktop (VALOS) was invisible from Gershon.
 
