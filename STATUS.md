@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-02
 
+## v4.93.1 — See a client workspace's collectors (2026-12-02)
+- ✅ GET /api/admin/workspaces/collectors?orgId= (platform admin, read-only): that workspace's Chrome collectors (version, last check-in, listening), recent collection jobs, and last read per company/platform. /api/collect/queue only shows your own workspace, so Dmitri's Flexidesktop (VALOS) was invisible from Gershon.
+
 ## v4.93.0 + extension 0.29.0 — Collector saves as it goes, can't get stuck (2026-12-02)
 - Olivier: "I'm on Social for Dmitri and I don't see any data." Cause: since 20 Nov only CAMPAIGN and INTERNAL companies were saved. The extension sent the whole run (~250 companies) to /api/extension/ingest in ONE request at the end; the server works through it in list order and ran out of its per-request budget after the first companies, so CLIENT/PARTNER/PROSPECT/COMPETITION (incl. the 93 competitor sources added 23 and 27 Nov, Valos' 11 among them) were never saved. On 2 Dec ~02:00 UTC a scrape that never returned then left the extension stuck, with every later collection queued behind it.
 - ✅ `extension-src/sync-core.js`: results go to the server 5 companies at a time during the run (INGEST_CHUNK); a page scrape is cut off after 3 min (15 min for full history) and that company is skipped; server calls time out after 2 min. Run log gets ingest:chunk / scrape-timeout steps.
