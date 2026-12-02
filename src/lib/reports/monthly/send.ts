@@ -16,10 +16,11 @@ import { reportPlan } from "../settings";
 import prisma from "@/lib/db";
 import { categoryModel, companyModel, type CategoryModel, type CompanyModel, type MonthWindow } from "./model";
 import { categoryPdf, companyPdf } from "./render-pdf";
-import { categoryHtml, categorySubject, companyHtml, companySubject } from "./render-html";
+import { categoryHtml, companyHtml } from "./render-html";
+import { categoryReportType, monthlySubject } from "@/lib/email/subject";
 import { loadCategories, loadCompanyExtras, monthWindow, primaryOrgId } from "./data";
 import { APP_VERSION } from "@/lib/extension-version";
-import { competitionHtml, competitionModel, competitionPdf, competitionSubject, type CompetitionModel } from "./competition";
+import { competitionHtml, competitionModel, competitionPdf, type CompetitionModel } from "./competition";
 import { withAuditBcc } from "@/lib/mail-bcc";
 import { sendResend } from "@/lib/resend-send";
 import { bundlingOn } from "../bundle/mode";
@@ -105,13 +106,13 @@ export async function buildMonthly(month?: string | null): Promise<MonthlyBuild>
 export function renderCategory(b: MonthlyBuild, m: CategoryModel | CompetitionModel) {
   const build = buildLabel();
   if (m.kind === "competition") {
-    return { subject: competitionSubject(b.win, m, b.workspace), html: competitionHtml(b.win, m, build), pdf: competitionPdf(b.win, m, build), filename: `social-${b.win.key}-competition.pdf` };
+    return { subject: monthlySubject(b.workspace, b.win, "Competitive report"), html: competitionHtml(b.win, m, build), pdf: competitionPdf(b.win, m, build), filename: `social-${b.win.key}-competition.pdf` };
   }
-  return { subject: categorySubject(b.win, m, b.workspace), html: categoryHtml(b.win, m, build), pdf: categoryPdf(b.win, m, build), filename: `social-${b.win.key}-${slug(m.label)}.pdf` };
+  return { subject: monthlySubject(b.workspace, b.win, categoryReportType(m.key, m.label)), html: categoryHtml(b.win, m, build), pdf: categoryPdf(b.win, m, build), filename: `social-${b.win.key}-${slug(m.label)}.pdf` };
 }
 export function renderCompany(b: MonthlyBuild, m: CompanyModel, to: string) {
   const build = buildLabel();
-  return { subject: companySubject(b.win, m), html: companyHtml(b.win, m, build, to), pdf: companyPdf(b.win, m, build), filename: `social-${b.win.key}-${slug(m.name)}.pdf` };
+  return { subject: monthlySubject(m.name, b.win, "Company report"), html: companyHtml(b.win, m, build, to), pdf: companyPdf(b.win, m, build), filename: `social-${b.win.key}-${slug(m.name)}.pdf` };
 }
 
 export interface MonthlyRunResult {
