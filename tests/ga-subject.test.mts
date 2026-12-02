@@ -28,6 +28,14 @@ eq(T.talkingPointsRelay("Prep", ["jane@acme.com"]).subject, "Talking Points by G
 eq(T.talkingPointsRelay("Prep", ["jane@gmail.com"]).subject, "Talking Points by Gershon.AI - Gershon Consulting - Prep");
 const already = "Talking Points by Gershon.AI - Valos - Prep";
 eq(T.talkingPointsRelay(already, ["x@valos.it"]).subject, already);
+// 2026-12-02 bug: old app subject was wrapped a second time with the domain as client ("Finance-montreal").
+const fm = ["steve.gauthier@finance-montreal.com", "noza.mutalova@finance-montreal.com"];
+eq(T.talkingPointsRelay("Talking Points by Gershon.ai : Finance Montreal - Morningstar - Mark Rooman - December 2, 2026", fm).subject,
+  "Talking Points by Gershon.AI - Finance Montreal - Talking points Morningstar - Mark Rooman · December 2, 2026");
+eq(T.talkingPointsRelay("Prep", fm).subject, "Talking Points by Gershon.AI - Finance Montréal - Prep");
+const std = "Talking Points by Gershon.AI - Altavia - Talking points Acme - Jane · Dec 2";
+const held = T.talkingPointsRelay(`[For review — not sent to client] ${std}`, ["olivier@gershonconsulting.com"]);
+eq(held.subject, std); eq(held.footer, "For review — not sent to client");
 
 // Posting alert: problem leads the Major elements.
 const s = A.alertSubject({ kind: "week", from: "Nov 23", to: "Nov 29", periodLabel: "", totals: { companiesOffTarget: 3 } } as any);
