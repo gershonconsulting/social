@@ -10,6 +10,7 @@
  * This file is pure (no DB / network) so tests/bundle.test.mts runs it as is.
  * Every existing report keeps its own renderer; this only stitches the bodies.
  */
+import { gaSubject } from "../../email/ga-subject";
 
 export type Section = { id: string; title: string; html: string; note?: string };
 export type Alert = { level: "critical" | "warn"; text: string };
@@ -81,11 +82,12 @@ ${opts.footer ? `<div style="margin-top:24px;padding-top:10px;border-top:1px sol
 
 /** Subject of the daily brief: the collection verdict leads, so a bad day still jumps out. */
 export function dailyBriefSubject(opts: { day: string; workspace: string; collectionLevel: "ok" | "warn" | "critical"; extensionCritical?: boolean; alerts: number; tail?: string }): string {
-  const base = `Social.gershon.ai — ${opts.workspace} — Daily brief — ${opts.day}`;
-  if (opts.collectionLevel === "critical") return `⛔ NO COLLECTION — ${base}`;
-  if (opts.extensionCritical) return `⚠️ Extension out of date — ${base}`;
-  if (opts.alerts > 0) return `⚠️ ${base}${opts.tail ? ` — ${opts.tail}` : ""}`;
-  return `${base}${opts.tail ? ` — ${opts.tail}` : ""}`;
+  // v4.92.0 Gershon.AI standard: "Social by Gershon.AI - <Workspace> - Daily brief <day> - ⚠ problem · tail".
+  const what = `Daily brief ${opts.day}`;
+  if (opts.collectionLevel === "critical") return gaSubject("Social", opts.workspace, what, ["⚠ No collection", opts.tail]);
+  if (opts.extensionCritical) return gaSubject("Social", opts.workspace, what, ["⚠ Extension out of date", opts.tail]);
+  if (opts.alerts > 0) return gaSubject("Social", opts.workspace, what, [`⚠ ${opts.alerts} ${opts.alerts === 1 ? "alert" : "alerts"}`, opts.tail]);
+  return gaSubject("Social", opts.workspace, what, [opts.tail]);
 }
 
 /** Friday pack: one row per client with its three report links. */
