@@ -16,7 +16,7 @@ export const FRIDAY_KINDS: FridayKind[] = ["company", "competitive", "intelligen
 const TYPE: Record<FridayKind, string> = { company: "Company report", competitive: "Competitive report", intelligence: "Intelligence report" };
 
 export function fridaySubject(kind: FridayKind, d: Pick<FridayData, "client" | "weekLabel">): string {
-  return `${socialSubject(d.client.name, TYPE[kind])} (week of ${d.weekLabel})`;
+  return socialSubject(d.client.name, TYPE[kind], [`Week of ${d.weekLabel}`]);
 }
 
 const clientUrl = (id: string) => `${SITE}/clients/${id}`;

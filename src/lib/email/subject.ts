@@ -31,3 +31,11 @@ const CATEGORY_TYPE: Record<string, string> = {
 export function categoryReportType(key: string, label?: string): string {
   return CATEGORY_TYPE[key] || `${label || key} report`;
 }
+
+/** v4.92.1: monthly reports carry the month in What, e.g. "November 2026 company report". */
+export function monthlyWhat(win: { name: string; y: number }, type: string): string {
+  return `${win.name} ${win.y} ${type.charAt(0).toLowerCase()}${type.slice(1)}`;
+}
+export function monthlySubject(company: string | null | undefined, win: { name: string; y: number }, type: string): string {
+  return socialSubject(company, monthlyWhat(win, type));
+}
