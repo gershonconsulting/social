@@ -1,6 +1,8 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
+
+- ❌ 2026-12-02 branch ui/bigger-user-name, PR waiting for Olivier's OK: signed-in name in the sidebar user footer is now bigger/bold/dark (was 13px medium gray-900). CSS only.
 
 ## v4.91.0 — Competitive report e-mail: new subject, clearer structure, source-only links (2026-12-01)
 - Olivier: subject "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — <Major highlights> — <date>" ✅ `src/lib/reports/ops/competitive-subject.ts` (person = workspace's first active admin; dropped on Gershon's own workspace; "⚠ " when nothing posted). Review-hold prefix moved from the subject to a yellow note at the top of the body.
