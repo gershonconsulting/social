@@ -7,6 +7,7 @@
  * that completes the list sends the pack. The daily digest flushes a pack that is
  * still unsent the day after (a client that failed to stage never blocks it).
  */
+import { gaSubject } from "@/lib/email/ga-subject";
 import rawDb from "@/lib/db-raw";
 import { withAuditBcc } from "@/lib/mail-bcc";
 import { sendResend } from "@/lib/resend-send";
@@ -47,7 +48,7 @@ async function sendPack(day: string, s: Stored, opts: { force?: boolean; to?: st
   const to = opts.to ? opts.to.split(",").map((x) => x.trim()).filter(Boolean) : await fridayRecipients();
   const weekLabel = weekLabelOf(fridayWeekFor(day));
   const html = fridayPackHtml({ weekLabel, entries, site: SITE });
-  const subject = `Social.gershon.ai — Friday client pack — ${entries.length} clients — week of ${weekLabel}`;
+  const subject = gaSubject("Social", "All clients", "Friday client pack", [`${entries.length} clients`, `Week of ${weekLabel}`]);
   const r = await sendResend(apiKey, withAuditBcc({ from: withGcName(process.env.OPS_REPORT_FROM || OPS_FROM), to, subject, html }), {
     idempotencyKey: opts.force || opts.to ? undefined : `social-friday-pack-${day}`,
     label: "friday-pack",

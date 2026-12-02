@@ -7,10 +7,10 @@ const F = ((FM as any).default ?? FM) as typeof FM;
 let pass = 0, fail = 0;
 const eq = (a: unknown, b: unknown, m: string) => { if (a === b) { pass++; console.log("  ✓", m); } else { fail++; console.log("  ✗", m, "→", a); } };
 
-eq(S.socialSubject("WALLIX", "Company report"), "Social.gershon.ai — WALLIX — Company report", "company report");
-eq(S.socialSubject("Gershon Consulting", S.categoryReportType("CLIENT")), "Social.gershon.ai — Gershon Consulting — Client report", "client report");
-eq(S.socialSubject("Gershon Consulting", S.categoryReportType("COMPETITION")), "Social.gershon.ai — Gershon Consulting — Competitive report", "competitive report");
-eq(S.socialSubject(undefined, "Posting report"), "Social.gershon.ai — Gershon Consulting — Posting report", "missing company falls back");
+eq(S.socialSubject("WALLIX", "Company report"), "Social by Gershon.AI - WALLIX - Company report", "company report");
+eq(S.socialSubject("Gershon Consulting", S.categoryReportType("CLIENT")), "Social by Gershon.AI - Gershon Consulting - Client report", "client report");
+eq(S.socialSubject("Gershon Consulting", S.categoryReportType("COMPETITION")), "Social by Gershon.AI - Gershon Consulting - Competitive report", "competitive report");
+eq(S.socialSubject(undefined, "Posting report"), "Social by Gershon.AI - Gershon Consulting - Posting report", "missing company falls back");
 eq(F.withGcName("GC Social <reports@gershon.ai>"), "Social.gershon.ai <reports@gershon.ai>", "GC Social renamed");
 eq(F.withGcName("Social · Gershon.AI <reports@gershon.ai>"), "Social.gershon.ai <reports@gershon.ai>", "client sender renamed");
 eq(F.withGcName("social@gershon.ai"), "Social.gershon.ai <social@gershon.ai>", "bare address gets the name");

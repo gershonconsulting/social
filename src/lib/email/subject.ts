@@ -1,17 +1,20 @@
 /**
- * One subject format for every report e-mail (Olivier, 2026-11-09):
+ * One subject format for every report e-mail — Gershon.AI standard (Olivier 2026-12-01, v4.92.0):
  *
- *   Social.gershon.ai — <Company name> — <Type> report
+ *   Social by Gershon.AI - <Company> - <What> - <el1 · el2>
  *
- * e.g. "Social.gershon.ai — WALLIX — Company report",
- *      "Social.gershon.ai — Gershon Consulting — Client report",
- *      "Social.gershon.ai — Gershon Consulting — Competitive report".
+ * e.g. "Social by Gershon.AI - WALLIX - Company report",
+ *      "Social by Gershon.AI - Valos - Client report - Week of Nov 13 – Nov 19".
+ * See docs/EMAIL_SUBJECT_STANDARD.md and ./ga-subject.ts.
  */
-export const SOCIAL_BRAND = "Social.gershon.ai";
+import { gaSubject } from "./ga-subject";
 
-export function socialSubject(company: string | null | undefined, type: string): string {
+export const SOCIAL_BRAND = "Social.gershon.ai";
+export const SOCIAL_TOOL = "Social";
+
+export function socialSubject(company: string | null | undefined, type: string, elements: Array<string | null | undefined | false> = []): string {
   const name = (company || "").trim() || "Gershon Consulting";
-  return `${SOCIAL_BRAND} — ${name} — ${type}`;
+  return gaSubject(SOCIAL_TOOL, name, type, elements);
 }
 
 /** Monthly category report → its report type. */

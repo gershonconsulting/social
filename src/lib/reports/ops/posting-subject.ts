@@ -1,3 +1,4 @@
+import { gaSubject } from "../../email/ga-subject";
 /** Posting report subject + week number (v4.85.0). Kept DB-free so it can be unit-tested. */
 /** ISO-8601 week number of a "YYYY-MM-DD" key (Mon–Sun weeks; a Sunday belongs to the week it ends). */
 export function isoWeek(key: string): number {
@@ -8,8 +9,8 @@ export function isoWeek(key: string): number {
   return Math.ceil(((d.getTime() - jan1) / 86400000 + 1) / 7);
 }
 
-/** Olivier 2026-11-23: "Social by Gershon.ai — Gershon Consulting — Master Posting report W46". */
+/** v4.92.0 standard: "Social by Gershon.AI - Gershon Consulting - Master Posting report W46". */
 export function postingSubject(r: { dayKey: string }, workspace?: string): string {
   const name = (workspace || "").trim() || "Gershon Consulting";
-  return `Social by Gershon.ai — ${name} — Master Posting report W${isoWeek(r.dayKey)}`;
+  return gaSubject("Social", name, `Master Posting report W${isoWeek(r.dayKey)}`);
 }

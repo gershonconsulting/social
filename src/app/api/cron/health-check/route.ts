@@ -1,4 +1,5 @@
 export const runtime = 'edge';
+import { gaSubject } from "@/lib/email/ga-subject";
 import { reportPlan } from "@/lib/reports/settings";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
@@ -233,7 +234,8 @@ export async function POST(req: NextRequest) {
     }
     // (d) Stale & not recently alerted → send + record.
     const gap = humanGap(s.hoursSinceLastPost);
-    const subject = `⚠️ social.gershon.ai has stopped collecting — last post ${gap}`;
+    // v4.92.0 Gershon.AI standard.
+    const subject = gaSubject("Social", "Gershon Consulting", "Collection health check", ["⚠ Collection stopped", `last post ${gap}`]);
     const send = await sendAlert(alertHtml(s), subject);
     if (send.ok) await writeLastAlertAt(new Date().toISOString());
 

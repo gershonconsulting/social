@@ -17,7 +17,8 @@ import { reportPlan } from "./settings";
 import { withGcName } from "@/lib/email/sender";
 import prisma from "@/lib/db";
 import { buildDailyReport, REPORT_SENT_KEY, DEFAULT_REPORT_TO, type DailyReport } from "./daily-report";
-import { renderDailyReportHtml, dailyReportSubject } from "./daily-report-render";
+import { renderDailyReportHtml } from "./daily-report-render";
+import { collectionReportSubject as dailyReportSubject } from "./collection-subject";
 import { withAuditBcc } from "@/lib/mail-bcc";
 import { sendResend } from "@/lib/resend-send";
 

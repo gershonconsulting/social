@@ -7,7 +7,7 @@ const ok = (c: unknown, msg: string) => { if (c) { pass++; console.log("  ✓", 
 
 const doc = (t: string) => `<!doctype html><html><head><title>${t}</title></head>\n<body style="margin:0;">\n<div>${t} body</div></body></html>`;
 const subject = fridayPackSubject({ client: { name: "VALOS" }, weekLabel: "Nov 13 – Nov 19" });
-ok(subject === "Social.gershon.ai — VALOS — Client report (week of Nov 13 – Nov 19)", "one subject per client");
+ok(subject === "Social by Gershon.AI - VALOS - Client report - Week of Nov 13 – Nov 19", "one subject per client");
 const one = combineFridayHtml("A & B", [doc("Company"), doc("Competitive"), doc("Intelligence")]);
 ok((one.match(/<body/g) || []).length === 1 && (one.match(/<\/html>/g) || []).length === 1, "the three reports are ONE e-mail document");
 ok(one.indexOf("Company body") < one.indexOf("Competitive body") && one.indexOf("Competitive body") < one.indexOf("Intelligence body"), "order Company → Competitive → Intelligence");

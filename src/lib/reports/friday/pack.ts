@@ -10,7 +10,7 @@ import { socialSubject } from "@/lib/email/subject";
 import { esc, INK } from "../ops/shell";
 
 export function fridayPackSubject(d: { client: { name: string }; weekLabel: string }): string {
-  return `${socialSubject(d.client.name, "Client report")} (week of ${d.weekLabel})`;
+  return socialSubject(d.client.name, "Client report", [`Week of ${d.weekLabel}`]);
 }
 
 /** Stack the bodies of finished report documents in one document, in the order given. */

@@ -51,7 +51,7 @@ const fb = fallbackFridayIntel(data);
 ok(fb.insights.length >= 2 && fb.actions.length >= 1, "fallback still gives insights and actions");
 
 console.log("4. e-mails");
-ok(fridaySubject("competitive", data) === "Social.gershon.ai — VALOS — Competitive report (week of Nov 7 – Nov 13)", "subject format");
+ok(fridaySubject("competitive", data) === "Social by Gershon.AI - VALOS - Competitive report (week of Nov 7 – Nov 13)", "subject format");
 const comp = renderCompany(data), cmp = renderCompetitive(data), intel = renderIntelligence(data, { intel: fb, ai: false, model: null, note: "rule-based" });
 ok(comp.includes("2 posts") && comp.includes("Open the post"), "Company report shows the week and links the posts");
 ok(cmp.includes("ranks #2 of 3") && cmp.includes("Cytel"), "Competitive report ranks the client");

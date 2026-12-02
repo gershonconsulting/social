@@ -56,8 +56,8 @@ const oldCount = rows.filter((r) => r.createdAt >= etMidnight(8, now) && r.creat
 ok(oldCount !== digest.posts, `old headline bucket would have said ${oldCount} for the same day (the 76 vs 20 mismatch)`);
 
 console.log("4. subject domain and footer");
-ok(DIGEST_TITLE === "Report social.gershon.ai", DIGEST_TITLE);
-ok(reportSubject(DIGEST_TITLE, undefined, "November 10, 2026", postsFromCompanies(4, 3)) === "Report social.gershon.ai — Gershon Consulting — November 10, 2026 — 4 posts from 3 companies", "digest subject");
+ok(DIGEST_TITLE === "Daily digest", DIGEST_TITLE);
+ok(reportSubject(DIGEST_TITLE, undefined, "November 10, 2026", postsFromCompanies(4, 3)) === "Social by Gershon.AI - Gershon Consulting - Daily digest November 10, 2026 - 4 posts from 3 companies", "digest subject");
 const footer = sourceFreshnessLine({ site: "https://social.gershon.ai", dayKey: DAY, generatedAt: now });
 ok(/^Source: social\.gershon\.ai/.test(footer) && /America\/New_York calendar day/.test(footer) && /deduped/.test(footer) && /Data as of Nov 11, 2026, 3:00 PM ET/.test(footer), footer);
 

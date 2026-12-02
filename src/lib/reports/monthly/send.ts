@@ -11,6 +11,7 @@
  * settings.monthly_report_sent, so a retry only sends what is still missing
  * and nobody ever gets the same month twice.
  */
+import { gaSubject, withSubjectFooter } from "@/lib/email/ga-subject";
 import { reportPlan } from "../settings";
 import prisma from "@/lib/db";
 import { categoryModel, companyModel, type CategoryModel, type CompanyModel, type MonthWindow } from "./model";
@@ -137,9 +138,11 @@ export async function runMonthlyReports(opts: { month?: string | null; force?: b
     const r = renderCompany(b, c.model, c.recipients.join(", "));
     const to = [REPORT_INBOX];
     const forWho = c.recipients.length ? c.recipients.join(", ") : "no client email on file";
-    const subject = `[TO REVIEW — not sent to client] ${r.subject} — for ${forWho}`;
+    // v4.92.0 standard: the old "to review / not sent to client" subject prefix moves to the footer.
+    const subject = r.subject;
+    const html = withSubjectFooter(r.html, `Held, not sent to client · to review, then send to: ${forWho}`);
     if (opts.dry) { out.results.push({ item: c.model.name, to, ok: true, skipped: "dry run" }); continue; }
-    const s = await resend({ from: FROM_INTERNAL, to, subject, html: r.html, filename: r.filename, pdf: r.pdf.base64() });
+    const s = await resend({ from: FROM_INTERNAL, to, subject, html, filename: r.filename, pdf: r.pdf.base64() });
     out.results.push({ item: c.model.name, to, ...s });
     if (s.ok) await markSent(b.win.key, item, `review draft → ${REPORT_INBOX}`);
     await pause(700);
@@ -161,7 +164,7 @@ export async function runMonthlyReports(opts: { month?: string | null; force?: b
     });
     const [first, ...rest] = rendered;
     const s = await resend({
-      from: FROM_INTERNAL, to, subject: `Social.gershon.ai — Monthly reports — ${b.win.key} — ${todo.length} categories`, html,
+      from: FROM_INTERNAL, to, subject: gaSubject("Social", "Gershon Consulting", `${b.win.name} ${b.win.y} monthly reports`, [`${todo.length} categories`]), html,
       filename: first.r.filename, pdf: first.r.pdf.base64(),
       more: rest.map(({ r }) => ({ filename: r.filename, content: r.pdf.base64() })),
     });

@@ -5,6 +5,7 @@
  *   "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — <Major highlights> — <date>"
  * Highlights items are separated by " · "; a problem starts with "⚠ " (email subject standard).
  */
+import { gaSubject } from "../../email/ga-subject";
 type Row = { name: string; collectedWeek: number; publishedWeek: number; collectedPrevWeek: number };
 export type HighlightInput = {
   dayKey: string;
@@ -16,7 +17,7 @@ export type HighlightInput = {
   silent: Row[];
 };
 
-export const SOCIAL_BY = "Social by Gershon.ai";
+export const SOCIAL_BY = "Social by Gershon.AI";
 
 /** "2026-12-01" → "Dec 1, 2026". */
 export function subjectDate(dayKey: string): string {
@@ -53,5 +54,6 @@ export function competitiveSubjectLine(r: HighlightInput, workspace?: string | n
   const who = (person || "").trim();
   const hl = majorHighlights(r).slice(0, 3);
   if (r.level === "critical" && !hl[0].startsWith("⚠ ")) hl[0] = `⚠ ${hl[0]}`;
-  return [SOCIAL_BY, ws, who, "Competitive report", hl.join(" · "), subjectDate(r.dayKey)].filter(Boolean).join(" — ");
+  // v4.92.0 standard: TOOL - CLIENT - What - Major elements (person + date move into the elements).
+  return gaSubject("Social", ws, "Competitive report", [...hl, who, subjectDate(r.dayKey)]);
 }

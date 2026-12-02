@@ -5,6 +5,38 @@ Date: 2026-09-09
 ================================================================
 
 ----------------------------------------------------------------
+2026-12-02 nightly  -  v4.92.0 (branch nightly/2026-12-02-subject-standard)
+----------------------------------------------------------------
+✅ Gershon.AI email subject standard on every Social email:
+  "Social by Gershon.AI - CLIENT - What - el1 · el2" (helper src/lib/email/ga-subject.ts,
+  spec docs/EMAIL_SUBJECT_STANDARD.md). Daily brief, Collection report, Daily digest,
+  Master Posting, Intelligence, Competitive (person + date now in Major elements),
+  Friday client pack per client + Friday pack ("All clients"), monthly company/
+  category/competitive (via socialSubject) + monthly bundle, posting alert
+  ("All clients"), health check, LinkedIn sign-out. Collection report subject now
+  from src/lib/reports/collection-subject.ts (old dailyReportSubject() in
+  daily-report-render.ts left in place, unused - file too big to push via connector).
+✅ Prefixes moved to the footer: monthly "[TO REVIEW - not sent to client]" -> footer
+  "Held, not sent to client · to review, then send to: ..."; "[Internal]" dropped
+  (body already says Internal alert); ⛔/⚠️ subject prefixes -> "⚠ ..." first element.
+❌ Left (files too big to push through the GitHub connector this run):
+  - src/lib/workspaces/import-radar-competitors.ts:375 subject
+    `[SOC-RADAR] ${total} Radar competitors added to Social` -> should be
+    gaSubject("Social","All clients","Radar competitors import",[`${total} competitors added`])
+    + "Code SOC-RADAR" in footer (line 363 h2 too). One-off import email.
+  - src/lib/reports/monthly/render-html.ts:88,126 and monthly/competition.ts:246: add
+    the month to What ("November 2026 company report"); already standard otherwise.
+  - src/lib/reports/friday/render.ts:19 per-kind subject keeps "(week of X)" suffix
+    (only used as HTML <title>; the sent pack subject is standard via pack.ts).
+✅ Talking Points relay (/api/relay/talkingpoints): subjects rewritten to
+  "Talking Points by Gershon.AI - <Company> - <What>" unless already standard;
+  "[..]" / TEST prefixes go to the email footer (src/lib/email/tp-subject.ts).
+✅ Tests: tests/ga-subject.test.mts (19) + updated subject tests; npm test green; tsc clean.
+❌ Social Tracking ("GC Social Tracking - Campaigns - ...") lives in
+  gershonconsulting/socialtracking, not this repo - not changed here.
+❌ Not yet seen on a real send (next Daily brief / Friday pack).
+
+----------------------------------------------------------------
 2026-11-20 nightly  -  v4.80.2 (branch nightly/2026-11-20-social-digest-nocollection)
 ----------------------------------------------------------------
 [DONE] Internal daily digest: 0-post days say "⚠ No collection on <day> -

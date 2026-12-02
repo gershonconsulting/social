@@ -21,6 +21,7 @@ export const runtime = "edge";
  *       → { success, data: { voice } }   voice = the sentence the extension speaks
  * GET   (extension token)  → { success, data: <stored state> }
  */
+import { gaSubject, knownClientOf } from "@/lib/email/ga-subject";
 import { reportPlan } from "@/lib/reports/settings";
 import { NextRequest, NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
@@ -139,7 +140,8 @@ async function emailSignOut(
       body: JSON.stringify(withAuditBcc({
         from: resolveFrom(),
         to: recipients,
-        subject: `[Internal] LinkedIn signed out — ${who}${whoEmail ? ` <${whoEmail}>` : ""}`,
+        // v4.92.0 standard: "[Internal]" prefix dropped (the body already says "Internal alert").
+        subject: gaSubject("Social", knownClientOf(whoEmail, who) || "Gershon Consulting", "LinkedIn session", ["⚠ LinkedIn signed out", who]),
         html,
       })),
     });

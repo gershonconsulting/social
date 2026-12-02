@@ -22,18 +22,18 @@ ok(dst.from.toISOString() === "2026-11-01T04:00:00.000Z" && dst.to.toISOString()
 
 console.log("2. one subject format");
 const day = etDayShort(1, sentDigest);
-const collection = `${reportSubject("Social Collection Report", undefined, day)} — ${postsFromCompanies(19, 11)}`;
+const collection = reportSubject("Collection report", undefined, day, postsFromCompanies(19, 11));
 const digest = reportSubject(DIGEST_TITLE, undefined, day, postsFromCompanies(19, 11));
-ok(collection === "Social Collection Report — Gershon Consulting — November 4, 2026 — 19 posts from 11 companies", collection);
-ok(digest === "Report social.gershon.ai — Gershon Consulting — November 4, 2026 — 19 posts from 11 companies", digest);
-ok(collection.split(" — ").slice(1).join(" — ") === digest.split(" — ").slice(1).join(" — "), "same workspace, day and counts after the title");
+ok(collection === "Social by Gershon.AI - Gershon Consulting - Collection report November 4, 2026 - 19 posts from 11 companies", collection);
+ok(digest === "Social by Gershon.AI - Gershon Consulting - Daily digest November 4, 2026 - 19 posts from 11 companies", digest);
+ok(collection.split(" - ")[1] === digest.split(" - ")[1] && collection.split(" - ")[3] === digest.split(" - ")[3], "same workspace and counts");
 ok(postsFromCompanies(1, 1) === "1 post from 1 company", "singular");
 
 console.log("3. Intelligence subject never drops the workspace");
 ok(workspaceLabel(undefined) === "Gershon Consulting" && workspaceLabel("  ") === "Gershon Consulting", "missing name falls back to Gershon Consulting");
 ok(workspaceLabel("VALOS") === "VALOS", "a client workspace keeps its own name");
 ok(reportSubject("Social Intelligence Report", undefined, "November 5, 2026", "8 actions (1 high priority)") ===
-  "Social Intelligence Report — Gershon Consulting — November 5, 2026 — 8 actions (1 high priority)", "same shape as the sent e-mails");
+  "Social by Gershon.AI - Gershon Consulting - Social Intelligence Report November 5, 2026 - 8 actions (1 high priority)", "same shape as the sent e-mails");
 
 console.log("4. Source + freshness footer");
 const line = sourceFreshnessLine({ site: "https://social.gershon.ai", dayKey: "2026-11-04", generatedAt: "2026-11-05T20:17:24Z", extra: "v4.69.0" });
