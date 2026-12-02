@@ -1,7 +1,8 @@
 export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 import { buildDailyReport } from "@/lib/reports/daily-report";
-import { renderDailyReportHtml, dailyReportSubject } from "@/lib/reports/daily-report-render";
+import { renderDailyReportHtml } from "@/lib/reports/daily-report-render";
+import { collectionReportSubject as dailyReportSubject } from "@/lib/reports/collection-subject";
 import { sendDailyReport } from "@/lib/reports/daily-report-send";
 import { sendOps } from "@/lib/reports/ops";
 import { bundlingOn } from "@/lib/reports/bundle/mode";

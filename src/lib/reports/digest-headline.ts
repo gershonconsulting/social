@@ -76,7 +76,7 @@ export function digestHeadline(i: DigestHealthInput): DigestHeadline {
       cause: null,
       reason: "",
       headline: `${plural(i.posts, "post", "posts")} collected on ${i.dayShort} across ${plural(i.companies, "company", "companies")}`,
-      subject: (base) => `${base} — ${pc}`,
+      subject: (base) => `${base} - ${pc}`,
     };
   }
   const ran = !!i.heartbeat && i.heartbeat.runs > 0;
@@ -96,7 +96,7 @@ export function digestHeadline(i: DigestHealthInput): DigestHeadline {
     cause: ran ? "failed" : "did-not-run",
     reason,
     headline,
-    // Subject keeps the base so mail filters still match; warning goes first.
-    subject: (base) => `⚠ No collection on ${i.dayShort} — 0 posts (${ran ? "collector failed" : "collector did not run"}) — ${base}`,
+    // v4.92.0 standard: the problem leads the Major elements ("⚠ ...") after the base.
+    subject: (base) => `${base} - ⚠ No collection · 0 posts (${ran ? "collector failed" : "collector did not run"})`,
   };
 }

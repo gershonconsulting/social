@@ -14,6 +14,8 @@ export const runtime = "edge";
 
 import { withAuditBcc } from "@/lib/mail-bcc";
 import { sendResend } from "@/lib/resend-send";
+import { talkingPointsRelay } from "@/lib/email/tp-subject";
+import { withSubjectFooter } from "@/lib/email/ga-subject";
 
 const TP_ORIGIN = "https://talkingpoints.gershon.ai";
 const FROM = "Talking Points <talkingpoints@gershon.ai>";
@@ -38,11 +40,13 @@ export async function POST(req: Request) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return Response.json({ ok: false, error: "RESEND_API_KEY not set" }, { status: 503 });
 
+  const rel = talkingPointsRelay(String(m.subject), to);
   const payload = withAuditBcc({
     from: FROM,
     to,
-    subject: String(m.subject).slice(0, 300),
-    html: String(m.html),
+    // v4.92.0: Gershon.AI subject standard ("Talking Points by Gershon.AI - CLIENT - What").
+    subject: rel.subject.slice(0, 300),
+    html: rel.footer ? withSubjectFooter(String(m.html), rel.footer) : String(m.html),
     text: m.text ? String(m.text) : undefined,
     reply_to: m.reply_to && EMAIL.test(m.reply_to) ? m.reply_to : "olivier@gershonconsulting.com",
   });
