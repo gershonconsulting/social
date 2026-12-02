@@ -25,7 +25,7 @@ import { ClientContentTabs } from "@/components/clients/client-content-tabs";
 import { CampaignDateEditor } from "@/components/clients/campaign-date-editor";
 import { ConnectionUrlEditor } from "@/components/clients/connection-url-editor";
 import { PlatformIcon } from "@/components/ui/platform-icon";
-import { COLLECTED_NETWORKS, NEXT_STEP, VERDICT_META, daysSinceDate, judge, lastPostLabel } from "@/lib/verdict";
+import { COLLECTED_NETWORKS, NEXT_STEP, VERDICT_META, daysSinceDate, judge, lastPostLabel, neverCollected } from "@/lib/verdict";
 
 const PLATFORM_LABELS_MAP: Record<string, string> = {
   LINKEDIN: "LinkedIn",
@@ -283,6 +283,7 @@ export function ClientDetailPageClient({ clientId }: { clientId: string }) {
     networks: conns.map((c) => c.platform),
     brokenNetworks: broken,
     postsThisMonth: act?.postsThisMonth ?? 0,
+    neverCollected: neverCollected(conns),
   });
   const meta = VERDICT_META[verdict];
   const good = verdict === "ok";
