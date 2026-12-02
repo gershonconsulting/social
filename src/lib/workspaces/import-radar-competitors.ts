@@ -30,6 +30,7 @@ import { ClientStatus, ClientType, ConnectionStatus, Platform } from "@prisma/cl
 import { getCompetitorIds, setCompetitorIds } from "@/lib/competitors/store";
 import { resolveFrom } from "@/lib/email/sender";
 import { withAuditBcc } from "@/lib/mail-bcc";
+import { gaSubject } from "@/lib/email/ga-subject";
 
 const MARKER = "radar_competitors_import";
 const MARKER_VERSION = "1";
@@ -341,6 +342,11 @@ export async function runRadarCompetitorImport(): Promise<RadarImportSummary> {
   return { at: new Date().toISOString(), lines };
 }
 
+/** v4.92.1 Gershon.AI standard; the old "[SOC-RADAR]" prefix is in the footer. */
+export function radarImportSubject(total: number): string {
+  return gaSubject("Social", "All clients", "Radar competitors import", [`${total} competitors added`]);
+}
+
 function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 }
@@ -360,19 +366,19 @@ async function emailSummary(sum: RadarImportSummary): Promise<boolean> {
     )
     .join("");
   const html = `<div style="font-family:Arial,sans-serif;color:#111;max-width:760px">
-    <h2 style="margin:0 0 6px">[SOC-RADAR] Radar competitors added to Social</h2>
+    <h2 style="margin:0 0 6px">Radar competitors added to Social</h2>
     <p style="margin:0 0 14px;color:#555">${total} competitor links across ${sum.lines.filter((l) => l.linked.length).length} clients; ${created} new Competition companies created with their LinkedIn page. The Social Chrome extension starts collecting them on its next run.</p>
     <table style="border-collapse:collapse;width:100%;font-size:14px">
       <tr style="background:#f6f6f6"><th style="padding:6px 10px;text-align:left">Client</th><th style="padding:6px 10px;text-align:right">Competitors</th><th style="padding:6px 10px;text-align:left">Linked from Radar</th></tr>
       ${rows}
     </table>
-    <p style="color:#888;font-size:12px;margin-top:14px">Source: radar.gershoncrm.com — competitor sources + Gershon pre-analysis, snapshot 2026-11-03. VALOS's list goes to the VALOS workspace only. social.gershon.ai</p>
+    <p style="color:#888;font-size:12px;margin-top:14px">Source: radar.gershoncrm.com — competitor sources + Gershon pre-analysis, snapshot 2026-11-03. VALOS's list goes to the VALOS workspace only. social.gershon.ai · Code SOC-RADAR</p>
   </div>`;
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(withAuditBcc({ from: resolveFrom(), to: REPORT_TO, subject: `[SOC-RADAR] ${total} Radar competitors added to Social`, html })),
+      body: JSON.stringify(withAuditBcc({ from: resolveFrom(), to: REPORT_TO, subject: radarImportSubject(total), html })),
     });
     return r.ok;
   } catch {
