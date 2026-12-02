@@ -3,8 +3,9 @@
  *
  * Same rule as the Dashboard (v4.10.0), kept here so every page that shows a
  * company status agrees with it:
- *   Silent         no post in 30+ days (or never — but only once we have read the page)
- *   Not collected  LinkedIn or X failed / expired on the last run, or never read yet
+ *   Silent         no post in 30+ days (only for companies we have at least one post for)
+ *   Not collected  LinkedIn or X failed / expired on the last run, never read yet,
+ *                  or read but no post ever saved (v4.93.4)
  *   Setup          no LinkedIn or X page linked at all
  *   Slowing        last post 15–30 days ago
  *   On track       everything else
@@ -72,11 +73,17 @@ export function judge(input: {
       reason: "Never collected yet — we have not read this page, so we cannot tell whether it posts.",
     };
   }
-  if (input.daysSince > 30) {
+  // v4.93.4 — page read, but not one post ever saved: that is our collector (e.g. the
+  // 20 Nov–2 Dec ingest budget bug that dropped CLIENT/PARTNER/COMPETITION companies),
+  // not proof the company never posted. Only a company we HAVE posts for can be "Silent".
+  if (input.daysSince >= NEVER) {
     return {
-      verdict: "silent",
-      reason: input.daysSince >= NEVER ? "Has never posted." : `No post in ${input.daysSince} days.`,
+      verdict: "collection",
+      reason: "Page read, but no post saved yet — check the collector before calling the company silent.",
     };
+  }
+  if (input.daysSince > 30) {
+    return { verdict: "silent", reason: `No post in ${input.daysSince} days.` };
   }
   if (input.brokenNetworks.length) {
     const names = input.brokenNetworks.map((n) => COLLECTED_NETWORKS[n] ?? n).join(" and ");
