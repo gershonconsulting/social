@@ -5,6 +5,21 @@ Date: 2026-09-09
 ================================================================
 
 ----------------------------------------------------------------
+2026-12-02 nightly  -  v4.92.1 (branch nightly/2026-12-02-subject-leftovers)
+----------------------------------------------------------------
+✅ Subject-standard leftovers from v4.92.0:
+  - Radar competitors import (one-off): subject now
+    "Social by Gershon.AI - All clients - Radar competitors import - N competitors added";
+    "[SOC-RADAR]" removed from subject + h2, "Code SOC-RADAR" in the footer.
+  - Monthly company/category/competitive subjects carry the month in What:
+    "Social by Gershon.AI - WALLIX - November 2026 company report" (monthlySubject in
+    src/lib/email/subject.ts, used by monthly/send.ts; the old *Subject() helpers in
+    render-html.ts / competition.ts are left in place, unused).
+  - Friday per-kind subject: "(week of X)" suffix -> element "Week of X".
+✅ Tests: tests/subject-leftovers.test.mts + friday-reports updated; npm test green; tsc clean.
+❌ Not yet seen on a real send (next monthly run / Friday pack).
+
+----------------------------------------------------------------
 2026-12-02 nightly  -  v4.92.0 (branch nightly/2026-12-02-subject-standard)
 ----------------------------------------------------------------
 ✅ Gershon.AI email subject standard on every Social email:
