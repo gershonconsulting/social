@@ -1,6 +1,13 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
+
+## v4.93.0 + extension 0.29.0 — Collector saves as it goes, can't get stuck (2026-12-02)
+- Olivier: "I'm on Social for Dmitri and I don't see any data." Cause: since 20 Nov only CAMPAIGN and INTERNAL companies were saved. The extension sent the whole run (~250 companies) to /api/extension/ingest in ONE request at the end; the server works through it in list order and ran out of its per-request budget after the first companies, so CLIENT/PARTNER/PROSPECT/COMPETITION (incl. the 93 competitor sources added 23 and 27 Nov, Valos' 11 among them) were never saved. On 2 Dec ~02:00 UTC a scrape that never returned then left the extension stuck, with every later collection queued behind it.
+- ✅ `extension-src/sync-core.js`: results go to the server 5 companies at a time during the run (INGEST_CHUNK); a page scrape is cut off after 3 min (15 min for full history) and that company is skipped; server calls time out after 2 min. Run log gets ingest:chunk / scrape-timeout steps.
+- ✅ `extension-src/gx-collect.js`: a run that lasts more than 5 h is stopped so the queue (daily, catch-up, Collect button) moves on.
+- Tests: tests/collector-robust.test.mjs.
+- ❌ The extension is unpacked from a folder on Olivier's PC: 0.29.0 has to be copied there and the stuck 0.28.1 reloaded before collection resumes. Then: collect Valos' 11 competitors and run mirror-sync so they show in Dmitri's workspace.
 
 ## v4.91.0 — Competitive report e-mail: new subject, clearer structure, source-only links (2026-12-01)
 - Olivier: subject "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — <Major highlights> — <date>" ✅ `src/lib/reports/ops/competitive-subject.ts` (person = workspace's first active admin; dropped on Gershon's own workspace; "⚠ " when nothing posted). Review-hold prefix moved from the subject to a yellow note at the top of the body.
