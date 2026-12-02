@@ -10,6 +10,7 @@
 
 import { fmtDate, type AlertCompany, type PostingAlert } from "./posting-alerts";
 import { siteUrl } from "@/lib/site";
+import { gaSubject } from "@/lib/email/ga-subject";
 
 const RED = "#FE1B04";
 const INK = "#12211d";
@@ -128,5 +129,6 @@ ${body}
 
 export function alertSubject(a: PostingAlert): string {
   const scope = a.kind === "week" ? `Week ${a.from} → ${a.to}` : a.periodLabel;
-  return `⚠ social.gershon.ai — ${a.totals.companiesOffTarget} ${a.totals.companiesOffTarget === 1 ? "company" : "companies"} off plan — ${scope}`;
+  // v4.92.0 Gershon.AI standard.
+  return gaSubject("Social", "All clients", `Posting alert ${scope}`, [`⚠ ${a.totals.companiesOffTarget} ${a.totals.companiesOffTarget === 1 ? "company" : "companies"} off plan`]);
 }
