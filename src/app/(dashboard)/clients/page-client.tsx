@@ -19,12 +19,14 @@ import {
   daysSinceDate,
   judge,
   lastPostLabel,
+  neverCollected,
   type Verdict,
 } from "@/lib/verdict";
 
 interface PlatformConn {
   platform: string;
   connectionStatus: string;
+  lastSyncAt?: string | null;
 }
 
 interface Client {
@@ -137,6 +139,7 @@ export function ClientsPageClient() {
         networks: conns.map((p) => p.platform),
         brokenNetworks: broken,
         postsThisMonth: act?.postsThisMonth ?? 0,
+        neverCollected: neverCollected(conns),
       });
       return {
         ...c,
