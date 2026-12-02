@@ -37,3 +37,4 @@ Last deploy request for publish.gershon.ai (gershonconsulting/publish@main)
 2026-11-30 v0.31.0 publish@ebb3a45 editable approvals (PR #57)
 2026-12-01 v0.33.0 publish@af0c263 (also ships v0.32.0) — review emails show the post with its picture
 2026-12-01 v0.34.0 review links LinkedIn sign-in (publish@e7753ce)
+2026-12-02T09:13Z v0.34.1 Gershon.AI email subject standard on every Publish email, PR #63 (publish@d1fe14f) - by Claude, Olivier "OK all" 2026-12-01 + "do the subject standard for the rest"
