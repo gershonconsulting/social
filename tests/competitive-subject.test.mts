@@ -28,11 +28,11 @@ assert.deepEqual(majorHighlights(base), [
 ]);
 assert.equal(
   competitiveSubjectLine(base, "Meteor Biotech", "Amos Lee"),
-  "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — 14 posts from 2/11 competitors & partners · Most active: 10x Genomics (8) · Top topic: Events — Dec 4, 2026",
+  "Social by Gershon.AI - Meteor Biotech - Competitive report - 14 posts from 2/11 competitors & partners · Most active: 10x Genomics (8) · Top topic: Events · Amos Lee · Dec 4, 2026",
 );
 // No person (Gershon's own workspace) → that part is dropped, not left empty.
-assert.ok(competitiveSubjectLine(base, "Gershon Consulting").startsWith("Social by Gershon.ai — Gershon Consulting — Competitive report — "));
+assert.ok(competitiveSubjectLine(base, "Gershon Consulting").startsWith("Social by Gershon.AI - Gershon Consulting - Competitive report - "));
 // Nothing posted → problem flagged with ⚠.
 const empty = { ...base, level: "critical" as const, week: { published: 0, topics: [] }, rows: base.rows.map((r) => ({ ...r, publishedWeek: 0 })), weekly: [{ total: 0 }, { total: 0 }] };
-assert.ok(competitiveSubjectLine(empty, "Meteor Biotech", "Amos Lee").includes("Competitive report — ⚠ No competitor or partner post this week"));
+assert.ok(competitiveSubjectLine(empty, "Meteor Biotech", "Amos Lee").includes("Competitive report - ⚠ No competitor or partner post this week"));
 console.log("ok: competitive subject 5/5");

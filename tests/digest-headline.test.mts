@@ -20,7 +20,7 @@ const none = D.digestHeadline({ dayShort: day, posts: 0, companies: 0, heartbeat
 assert.equal(none.noCollection, true);
 assert.equal(none.cause, "did-not-run");
 assert.equal(none.headline, "⚠ No collection on November 18, 2026 — 0 posts (collector did not run: no collection run reached the server)");
-assert.equal(none.subject(base), "⚠ No collection on November 18, 2026 — 0 posts (collector did not run) — Report social.gershon.ai — Gershon Consulting — November 18, 2026");
+assert.equal(none.subject(base), "Social by Gershon.AI - Gershon Consulting - Daily digest November 18, 2026 - ⚠ No collection · 0 posts (collector did not run)");
 assert.ok(!none.subject(base).includes("0 posts from 0 companies"));
 // A heartbeat row with 0 runs is the same as none.
 assert.equal(D.digestHeadline({ dayShort: day, posts: 0, companies: 0, heartbeat: { runs: 0, attempted: 0, upserted: 0, failed: 0 }, failureReasons: [] }).cause, "did-not-run");
@@ -36,7 +36,7 @@ assert.deepEqual(D.topReasons(reasons).map((r) => r.n), [2, 1]);
 const failed = D.digestHeadline({ dayShort: day, posts: 0, companies: 0, heartbeat: { runs: 13, attempted: 40, upserted: 0, failed: 20 }, failureReasons: reasons });
 assert.equal(failed.cause, "failed");
 assert.equal(failed.headline, "⚠ No collection on November 18, 2026 — 0 posts (collector failed: 13 runs, 20 failed attempts, 0 stored; top error: no posts found on the page (it may not have loaded))");
-assert.ok(failed.subject(base).startsWith("⚠ No collection on November 18, 2026 — 0 posts (collector failed) — Report social.gershon.ai"));
+assert.ok(failed.subject(base).endsWith(" - ⚠ No collection · 0 posts (collector failed)") && failed.subject(base).startsWith("Social by Gershon.AI - Gershon Consulting - Daily digest"));
 
 // Singulars.
 assert.equal(D.digestHeadline({ dayShort: day, posts: 1, companies: 1, heartbeat: null, failureReasons: [] }).headline, "1 post collected on November 18, 2026 across 1 company");

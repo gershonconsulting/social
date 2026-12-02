@@ -7,6 +7,6 @@ assert.equal(isoWeek("2026-11-22"), 47);
 assert.equal(isoWeek("2026-01-01"), 1);
 assert.equal(isoWeek("2025-12-29"), 1);
 assert.equal(isoWeek("2027-01-03"), 53);
-assert.equal(postingSubject({ dayKey: "2026-11-15" }, "Gershon Consulting"), "Social by Gershon.ai — Gershon Consulting — Master Posting report W46");
-assert.equal(postingSubject({ dayKey: "2026-11-15" }), "Social by Gershon.ai — Gershon Consulting — Master Posting report W46");
+assert.equal(postingSubject({ dayKey: "2026-11-15" }, "Gershon Consulting"), "Social by Gershon.AI - Gershon Consulting - Master Posting report W46");
+assert.equal(postingSubject({ dayKey: "2026-11-15" }), "Social by Gershon.AI - Gershon Consulting - Master Posting report W46");
 console.log("ok: posting subject 8/8");

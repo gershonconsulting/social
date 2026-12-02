@@ -34,10 +34,10 @@ assert.ok(!C.combineEmail({ title: "x", sections: [{ id: "a", title: "A", html: 
 // Subject: the collection verdict leads.
 const sub = (o: Partial<Parameters<typeof C.dailyBriefSubject>[0]>) =>
   C.dailyBriefSubject({ day: "Nov 22", workspace: "Gershon Consulting", collectionLevel: "ok", alerts: 0, ...o });
-assert.equal(sub({ tail: "57 posts from 12 companies" }), "Social.gershon.ai — Gershon Consulting — Daily brief — Nov 22 — 57 posts from 12 companies");
-assert.ok(sub({ collectionLevel: "critical" }).startsWith("⛔ NO COLLECTION — "));
-assert.ok(sub({ extensionCritical: true }).startsWith("⚠️ Extension out of date — "));
-assert.ok(sub({ alerts: 1 }).startsWith("⚠️ Social.gershon.ai"));
+assert.equal(sub({ tail: "57 posts from 12 companies" }), "Social by Gershon.AI - Gershon Consulting - Daily brief Nov 22 - 57 posts from 12 companies");
+assert.ok(sub({ collectionLevel: "critical" }).endsWith(" - Daily brief Nov 22 - ⚠ No collection"));
+assert.ok(sub({ extensionCritical: true }).endsWith(" - ⚠ Extension out of date"));
+assert.ok(sub({ alerts: 1 }).startsWith("Social by Gershon.AI - ") && sub({ alerts: 1 }).endsWith(" - ⚠ 1 alert"));
 
 // Friday pack: one row per client, 3 links each, sorted, quiet clients flagged.
 const data = (id: string, name: string, posts: number, comps = 2) => ({
