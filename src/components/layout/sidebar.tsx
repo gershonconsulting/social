@@ -234,11 +234,11 @@ export function Sidebar() {
       <div className="px-3 py-3 border-t border-gray-200">
         <DemoToggleButton />
         <div className="flex items-center gap-2.5 px-2 py-1.5">
-          <div className="w-8 h-8 rounded-full bg-red-600 text-white text-xs font-semibold flex items-center justify-center flex-shrink-0">
+          <div className="w-[34px] h-[34px] rounded-full bg-red-600 text-white text-[0.95rem] font-semibold flex items-center justify-center flex-shrink-0">
             {initials(session?.user?.name, session?.user?.email)}
           </div>
           <div className="flex-1 min-w-0 leading-tight">
-            <div className="text-[13px] font-medium text-gray-900 truncate">{session?.user?.name}</div>
+            <div className="text-[1.05rem] leading-[1.25] font-bold text-gray-900 truncate">{session?.user?.name}</div>
             <div className="text-xs text-gray-500 truncate capitalize">{role}</div>
           </div>
           <button
