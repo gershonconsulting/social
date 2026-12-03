@@ -42,3 +42,4 @@ Last deploy request for publish.gershon.ai (gershonconsulting/publish@main)
 2026-12-02T12:25Z v0.35.0 version label + status (publish@a6e5f86) - by Claude, follows PR #64 deploy
 2026-12-02T13:00Z v0.36.0 @ mentions of company pages in the post editor (LinkedIn), PR #60 (publish@005895f) - by Claude, Olivier "All ok" 2026-12-02
 2026-12-02T20:25Z v0.36.1 @ mention lookup fix (Altavia not found), PR #67 (publish@c63ff98) - by Claude, Olivier "déploie" 2026-12-02
+2026-12-03T03:20Z v0.36.1 bigger signed-in user name, PR #65 (publish@cef07f8) - by Claude (nightly: CSS only, re-trigger because live was still the 20:25Z build a063bf4)
