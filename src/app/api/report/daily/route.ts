@@ -7,6 +7,7 @@ import { sendDailyReport } from "@/lib/reports/daily-report-send";
 import { sendOps } from "@/lib/reports/ops";
 import { bundlingOn } from "@/lib/reports/bundle/mode";
 import { sendDailyBrief } from "@/lib/reports/bundle/daily-brief";
+import { etDayKey, isWeekendReportDay } from "@/lib/reports/et-days";
 
 /**
  * GET  /api/report/daily              — render the email in the browser (never sends)
@@ -48,6 +49,10 @@ export async function POST(req: NextRequest) {
     const url = new URL(req.url);
     const force = url.searchParams.get("force") === "1";
     const to = url.searchParams.get("to") || undefined;
+    // Olivier 2026-12-07: no daily report for a Saturday or Sunday (ET). ?weekend=1 overrides.
+    if (isWeekendReportDay(1) && url.searchParams.get("weekend") !== "1") {
+      return NextResponse.json({ success: true, data: { sent: false, skipped: "weekend", day: etDayKey(1) } });
+    }
     // v4.82.0: ONE Daily brief (Collection + Posting + Competitive + Intelligence + Digest)
     // instead of five emails. ?separate=1 or Setting report_bundling=off → the old separate emails.
     if (url.searchParams.get("separate") !== "1" && (await bundlingOn())) {

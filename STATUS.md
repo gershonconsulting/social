@@ -101,3 +101,5 @@ Live check: `GET https://social.gershon.ai/api/ping` → `commit` = deployed SHA
 - #20 v4.71.0 Settings → Reports ❌
 - GET /api/report/ops?kind=… previews readable without sign-in ❌
 - `src/lib/reports/et-days.ts` tzOffsetMs parses locale strings: the "DST end day is 25 hours" test fails when the process TZ is America/New_York (passes in UTC = CI/Cloudflare). Harden with Intl formatToParts ❌
+
+- ✅ 2026-12-07 (Olivier: "Don't create report for week-ends"): no Daily brief / Collection report / Digest for a Saturday or Sunday (ET reported day), on every path (cron, digest fallback). ?weekend=1 or an explicit ?to= overrides. 1st-of-month and Friday sends untouched. `isWeekendReportDay` / `isWeekendDayKey` in src/lib/reports/et-days.ts, tests/et-days.test.mts.

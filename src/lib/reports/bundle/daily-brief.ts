@@ -25,6 +25,7 @@ import { withAuditBcc } from "@/lib/mail-bcc";
 import { withGcName } from "@/lib/email/sender";
 import { sendResend } from "@/lib/resend-send";
 import { combineEmail, dailyBriefSubject, type Alert, type Section } from "./combine";
+import { isWeekendDayKey } from "@/lib/reports/et-days";
 
 export const BRIEF_SENT_KEY = "daily_brief_sent";
 
@@ -134,6 +135,8 @@ export async function sendDailyBrief(opts: { force?: boolean; to?: string } = {}
   const b = await buildDailyBrief();
   const to = opts.to ? opts.to.split(/\s*,\s*/).filter(Boolean) : b.to;
   const base = { day: b.day, subject: b.subject, to: to.join(", "), sections: b.sections };
+  // Olivier 2026-12-07: no daily report for a Saturday or Sunday (ET). Only an explicit ?to= send overrides.
+  if (!opts.to && isWeekendDayKey(b.day)) return { ...base, sent: false, skipped: "weekend" };
   if (!b.sections.length) return { ...base, sent: false, skipped: "every section is off today (Settings → Reports)" };
   if (!opts.force && !opts.to) {
     const s = await readSent();
