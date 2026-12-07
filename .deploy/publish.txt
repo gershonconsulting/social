@@ -44,3 +44,4 @@ Last deploy request for publish.gershon.ai (gershonconsulting/publish@main)
 2026-12-02T20:25Z v0.36.1 @ mention lookup fix (Altavia not found), PR #67 (publish@c63ff98) - by Claude, Olivier "déploie" 2026-12-02
 2026-12-03T03:20Z v0.36.1 bigger signed-in user name, PR #65 (publish@cef07f8) - by Claude (nightly: CSS only, re-trigger because live was still the 20:25Z build a063bf4)
 2026-12-03T03:15Z v0.36.1 re-trigger (publish@cef07f8) - previous request not live after 27 min - by Claude (nightly)
+2026-12-07T14:46Z v0.38.0 approvals X/Y posts approved, PR #70 (publish@ef242d2) - by Claude, Olivier "ship it" 2026-12-07
