@@ -16,6 +16,7 @@ import { primaryOrgId } from "@/lib/reports/monthly/data";
 import { getSession } from "@/lib/auth";
 import { collectionWindow, countCollected, DIGEST_TITLE, loadCollectedPosts, reportSubject, sourceFreshnessLine } from "@/lib/reports/collection-counts";
 import { siteUrl } from "@/lib/site";
+import { isWeekendReportDay } from "@/lib/reports/et-days";
 import { readHeartbeat } from "@/lib/extension/heartbeat";
 import { digestHeadline, groupReasons, topReasons, type Reason } from "@/lib/reports/digest-headline";
 
@@ -478,7 +479,11 @@ export async function POST(req: NextRequest) {
     const subject = headlineOf(d).subject(reportSubject(DIGEST_TITLE, undefined, d.window.dayShort));
     // v4.82.0: the digest is a section of the Daily brief — no separate email unless bundling is off.
     const bundled = new URL(req.url).searchParams.get("separate") !== "1" && (await bundlingOn());
-    const send = bundled ? { ok: false, skipped: "included in the Daily brief" } as Awaited<ReturnType<typeof sendViaResend>> : await sendViaResend(html, subject);
+    // Olivier 2026-12-07: no daily digest for a Saturday or Sunday (ET). The 1st-of-month
+    // campaign piggyback below still runs.
+    const weekend = isWeekendReportDay(1) && new URL(req.url).searchParams.get("weekend") !== "1";
+    const send = weekend ? { ok: false, skipped: "weekend" } as Awaited<ReturnType<typeof sendViaResend>>
+      : bundled ? { ok: false, skipped: "included in the Daily brief" } as Awaited<ReturnType<typeof sendViaResend>> : await sendViaResend(html, subject);
 
     // Month-end campaign report piggyback.
     //

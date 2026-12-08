@@ -122,3 +122,20 @@ export function etDayShort(daysAgo: number, now: Date = new Date()): string {
     day: "numeric",
   }).format(new Date(d.getTime() + 60 * 60 * 1000));
 }
+
+/**
+ * Olivier 2026-12-07: "Don't create report for week-ends." True when the ET day
+ * `daysAgo` days back (default: yesterday, the day a daily report covers) is a
+ * Saturday or Sunday. Daily report/digest crons skip those days entirely.
+ */
+export function isWeekendReportDay(daysAgo = 1, now: Date = new Date()): boolean {
+  const wd = new Date(`${etDayKey(daysAgo, now)}T12:00:00Z`).getUTCDay();
+  return wd === 0 || wd === 6;
+}
+
+/** Same rule for an explicit "YYYY-MM-DD" ET day key. */
+export function isWeekendDayKey(key: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+  const wd = new Date(`${key}T12:00:00Z`).getUTCDay();
+  return wd === 0 || wd === 6;
+}

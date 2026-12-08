@@ -21,6 +21,7 @@ import { renderDailyReportHtml } from "./daily-report-render";
 import { collectionReportSubject as dailyReportSubject } from "./collection-subject";
 import { withAuditBcc } from "@/lib/mail-bcc";
 import { sendResend } from "@/lib/resend-send";
+import { isWeekendDayKey } from "@/lib/reports/et-days";
 
 const KEEP_KEYS = 30;
 
@@ -95,6 +96,10 @@ export async function sendDailyReport(opts: { force?: boolean; to?: string } = {
   const to = opts.to || plan.to.join(", ");
   const dayKey = report.day.key;
 
+  // Olivier 2026-12-07: no daily report for a Saturday or Sunday (ET). Only an explicit ?to= send overrides.
+  if (!opts.to && isWeekendDayKey(dayKey)) {
+    return { dayKey, subject, sent: false, skipped: "weekend", to, report };
+  }
   if (!opts.force && !plan.due) {
     return { dayKey, subject, sent: false, skipped: plan.skipReason, to, report };
   }

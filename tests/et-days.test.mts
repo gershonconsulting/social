@@ -51,3 +51,21 @@ ok(etDayLabel(1, new Date("2026-03-09T15:00:00Z")) === "Sunday, March 8, 2026", 
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
+
+// Olivier 2026-12-07: no daily report for a Saturday or Sunday (ET).
+{
+  const { isWeekendReportDay, isWeekendDayKey } = await import("../src/lib/reports/et-days.ts");
+  const a = (await import("node:assert/strict")).default;
+  a.equal(isWeekendDayKey("2026-12-05"), true);
+  a.equal(isWeekendDayKey("2026-12-06"), true);
+  a.equal(isWeekendDayKey("2026-12-04"), false);
+  a.equal(isWeekendDayKey("2026-12-07"), false);
+  // Sunday 11:41 UTC reports on Saturday; Monday on Sunday; Tuesday on Monday; Saturday on Friday.
+  a.equal(isWeekendReportDay(1, new Date("2026-12-06T11:41:00Z")), true);
+  a.equal(isWeekendReportDay(1, new Date("2026-12-07T11:41:00Z")), true);
+  a.equal(isWeekendReportDay(1, new Date("2026-12-08T11:41:00Z")), false);
+  a.equal(isWeekendReportDay(1, new Date("2026-12-05T11:41:00Z")), false);
+  // 03:00 UTC Monday is still Sunday evening in New York: yesterday = Saturday.
+  a.equal(isWeekendReportDay(1, new Date("2026-12-07T03:00:00Z")), true);
+  console.log("weekend report-day checks passed");
+}
