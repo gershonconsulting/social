@@ -1,6 +1,12 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-02
+Last updated: 2026-12-07
+
+## v4.94.0 — Gershon's own Social status in the weekly platform report (2026-12-07)
+- Olivier: "Social is working for me" but the W49 report showed Gershon Consulting "0 companies watched (need 10)".
+- Cause: /api/matrix-stats counted only competitors linked to the row's company + a client's own workspace; Gershon's competitors sit unlinked in the primary workspace, so client 1 was always 0.
+- ✅ Agency row (INTERNAL company of the primary workspace, or the workspace name) now graded on Gershon's own watch list: competitors linked to its INTERNAL companies, its other INTERNAL brands, and COMPETITION companies not linked to any client (`src/lib/matrix/agency-watch.ts`, tests/agency-watch.test.mts). Clients unchanged.
+- ❌ Live check pending: not yet seen on the live feed (needs the merge + deploy).
 
 ## v4.93.2 — Start and check a client workspace's collection from Gershon (2026-12-02)
 - Olivier: "Make sure we collect content for all the existing companies" (Valos, LinkedIn only for now; Valos has no working X account).

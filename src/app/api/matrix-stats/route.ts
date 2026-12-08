@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ClientStatus, ClientType } from "@prisma/client";
 import prisma from "@/lib/db";
 import { gradeSocial, COVERAGE_DAYS } from "@/lib/matrix/social-grade";
+import { agencyWatchedIds } from "@/lib/matrix/agency-watch";
 
 /**
  * POST /api/matrix-stats — read-only feed for the weekly "Client Platform Matrix"
@@ -25,6 +26,9 @@ import { gradeSocial, COVERAGE_DAYS } from "@/lib/matrix/social-grade";
  *   orange (ok:true, warn:true) 10+ companies, collection not continuous
  *   green  (ok:true)            10+ companies, collected in 48h, half covered in 14 days
  * "paused"/"archived"/… when matched but not active; null when no match.
+ * v4.94.0 (2026-12-07, Olivier "Social is working for me"): the agency row (its company is the
+ * primary workspace's INTERNAL company, or the workspace itself) is graded on Gershon's own watch list —
+ * see lib/matrix/agency-watch.ts. Before, it always showed "0 companies watched".
  * others = ACTIVE CAMPAIGN clients of the primary org not matched to any person.
  */
 const MATRIX_SECRET_SHA256 = "7031a38bde30c34db677585e85f696f51d78cc417e40d38572d20ebeb1c77569";
@@ -102,7 +106,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const people: PersonIn[] = Array.isArray(body.people) ? (body.people as PersonIn[]) : [];
-    const primary = await prisma.organization.findFirst({ where: { isPrimary: true }, select: { id: true } });
+    const primary = await prisma.organization.findFirst({ where: { isPrimary: true }, select: { id: true, name: true } });
     if (!primary) {
       return NextResponse.json({ ok: true, platform: "social", results: people.map((p) => ({ key: String(p?.key ?? ""), ok: false, note: null })), others: [] });
     }
@@ -134,10 +138,8 @@ export async function POST(req: NextRequest) {
     });
 
     // Companies watched per person: linked in Gershon's workspace + the client's own workspace.
-    const pickedIds = Array.from(new Set(picks.filter(Boolean).map((c) => c!.id)));
-    const linkRows = pickedIds.length
-      ? await prisma.orgSetting.findMany({ where: { organizationId: primary.id, key: { in: pickedIds.map((id) => `competitors:${id}`) } }, select: { key: true, value: true } })
-      : [];
+    // All competitor links of the primary workspace (small: one row per company with a watch list).
+    const linkRows = await prisma.orgSetting.findMany({ where: { organizationId: primary.id, key: { startsWith: "competitors:" } }, select: { key: true, value: true } });
     const linked = new Map<string, string[]>();
     for (const r of linkRows) {
       try {
@@ -157,7 +159,25 @@ export async function POST(req: NextRequest) {
     const byOrg = new Map<string, { id: string; tokens: string[] }[]>();
     for (const c of wsClients) byOrg.set(c.organizationId as string, [...(byOrg.get(c.organizationId as string) || []), { id: c.id, tokens: nameTokens(c.name) }]);
 
+    // The agency's own row: graded on Gershon's own watch list, not on a client's.
+    const primaryTokens = nameTokens(primary.name || "");
+    const isAgency = people.map((p, i) => {
+      const own = nameTokens(typeof p?.company === "string" ? p.company : "");
+      return picks[i]?.clientType === ClientType.INTERNAL || (!!primaryTokens.length && namesMatch(own, primaryTokens));
+    });
+    const agencyIds = isAgency.some(Boolean)
+      ? agencyWatchedIds(
+          await prisma.client.findMany({ where: { organizationId: primary.id, archivedAt: null, status: { not: ClientStatus.ARCHIVED } }, select: { id: true, clientType: true } }),
+          linked,
+        )
+      : [];
+
     const watched: string[][] = people.map((p, i) => {
+      if (isAgency[i]) {
+        const own = nameTokens(typeof p?.company === "string" ? p.company : "");
+        const ownIds = new Set(indexed.filter((c) => c.clientType === ClientType.INTERNAL && namesMatch(own, c.tokens)).map((c) => c.id));
+        return agencyIds.filter((id) => !ownIds.has(id));
+      }
       const ids = new Set<string>(picks[i] ? linked.get(picks[i]!.id) || [] : []);
       const emails = Array.isArray(p?.emails) ? p.emails.filter((e): e is string => typeof e === "string") : [];
       // The client's own company in its workspace is not a company it watches.
