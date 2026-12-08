@@ -7,6 +7,7 @@ import { primaryOrgId } from "../monthly/data";
 import { linkAltaviaCompetitors } from "@/lib/workspaces/link-altavia-competitors";
 import { buildPostingReport, renderPosting, postingSubject } from "./posting";
 import { buildCompetitiveReport, renderCompetitive, competitiveSubject } from "./competitive";
+import { pickWorkspaceCompany } from "./competitive-subject";
 import { buildIntelligenceReport, renderIntelligence, intelligenceSubject, INTEL_TO } from "./intelligence";
 import { deliver, SITE, WORKSPACE_FROM, type DeliveryResult, type OpsKind } from "./shell";
 import { cardsEmailHtml, resultsEmailHtml } from "@/lib/actions/render";
@@ -49,6 +50,23 @@ async function workspacePerson(orgId: string): Promise<string | undefined> {
   }
 }
 
+/** v4.94.1: a client workspace's own company name (CLIENT part of the competitive subject). */
+async function workspaceCompany(orgId: string, fallback: string): Promise<string> {
+  try {
+    const [cs, st] = await Promise.all([
+      rawDb.client.findMany({
+        where: { organizationId: orgId, archivedAt: null, status: { not: "ARCHIVED" }, clientType: { in: ["CLIENT", "COMPANY"] } },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, name: true, clientType: true },
+      }),
+      rawDb.orgSetting.findMany({ where: { organizationId: orgId, key: { startsWith: "competitors:" } }, select: { key: true } }),
+    ]);
+    return pickWorkspaceCompany(cs, st.map((x) => x.key), fallback);
+  } catch {
+    return fallback;
+  }
+}
+
 export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: boolean; actionLinks?: boolean } = {}): Promise<Built> {
   // v4.70.0 review: the public (no-session) preview must never carry signed Done/Dismiss links.
   const withLinks = opts.actionLinks !== false;
@@ -82,8 +100,10 @@ export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: 
     ownName: intel?.ownName,
     isPrimary,
   });
-  const person = isPrimary ? undefined : await workspacePerson(org);
-  return { kind, dayKey: r.dayKey, subject: competitiveSubject(r, ws, person), html, data: r };
+  const company = isPrimary ? ws : await workspaceCompany(org, ws);
+  // The person: the workspace's admin, else the workspace name when that differs from the company.
+  const person = isPrimary ? undefined : (await workspacePerson(org)) || (ws !== company ? ws : undefined);
+  return { kind, dayKey: r.dayKey, subject: competitiveSubject(r, company, person), html, data: r };
 }
 
 /**

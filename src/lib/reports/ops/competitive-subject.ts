@@ -52,8 +52,26 @@ export function majorHighlights(r: HighlightInput): string[] {
 export function competitiveSubjectLine(r: HighlightInput, workspace?: string | null, person?: string | null): string {
   const ws = (workspace || "").trim() || "Gershon Consulting";
   const who = (person || "").trim();
+  // v4.94.1: never repeat the same name as CLIENT and as the person.
+  const whoEl = who.toLowerCase() === ws.toLowerCase() ? "" : who;
   const hl = majorHighlights(r).slice(0, 3);
   if (r.level === "critical" && !hl[0].startsWith("⚠ ")) hl[0] = `⚠ ${hl[0]}`;
   // v4.92.0 standard: TOOL - CLIENT - What - Major elements (person + date move into the elements).
-  return gaSubject("Social", ws, "Competitive report", [...hl, who, subjectDate(r.dayKey)]);
+  return gaSubject("Social", ws, "Competitive report", [...hl, whoEl, subjectDate(r.dayKey)]);
+}
+
+/**
+ * v4.94.1 — the CLIENT part of the subject is a company, never a person. A client workspace is
+ * often named after its contact ("Dr. David Liese"); its own company is the mirrored Client row
+ * (the one the `competitors:<id>` setting hangs off, else the first CLIENT/COMPANY). Falls back
+ * to the workspace name when the workspace has no company.
+ */
+export function pickWorkspaceCompany(
+  companies: Array<{ id: string; name: string; clientType: string }>,
+  settingKeys: string[],
+  workspaceName: string,
+): string {
+  const usable = companies.filter((c) => c.name.trim() && (c.clientType === "CLIENT" || c.clientType === "COMPANY"));
+  const keyed = usable.find((c) => settingKeys.includes(`competitors:${c.id}`));
+  return (keyed || usable[0])?.name.trim() || workspaceName;
 }
