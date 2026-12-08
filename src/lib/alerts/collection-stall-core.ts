@@ -1,0 +1,194 @@
+/**
+ * v4.95.0 — per-client "data collection stopped" alert (pure part, unit-tested).
+ *
+ * Olivier, 2026-12-08: "On Social, for PhiTech Bio, Amphasys, Meteor Biotech,
+ * Gershon Consulting, Urban Factory, MAbSilico, Valos and Altavia, identify
+ * what is blocking data collection … and put in place an immediate alert
+ * system when data is not collected."
+ *
+ * Why the old health-check never fired: it watched ONE platform-wide signal
+ * (newest SocialPost anywhere). One company read anywhere = "healthy", so a
+ * client workspace could go weeks without data and nobody was told.
+ *
+ * Here every client is judged on its own companies:
+ *   unit = a client workspace (named by its INTERNAL company), or a CAMPAIGN /
+ *          INTERNAL company of the Gershon workspace (plus its Competitor Watch)
+ *          that has no workspace of its own.
+ *   read = a non-FAILED POST_SYNC SyncJob for the company (or, for a mirrored
+ *          company, for its Gershon source) — "our collector read it".
+ *   a mirrored company only reaches the client once mirror-sync has copied it,
+ *   so its effective read is capped at the last mirror-sync run.
+ * Stalled = the unit's own (INTERNAL/CAMPAIGN) company, or every company of the
+ * unit, has gone STALL_HOURS weekday hours without a read. Saturday and Sunday
+ * (New York) hours are not counted, so Monday morning does not cry wolf.
+ */
+
+export const DEFAULT_STALL_HOURS = 24;
+const HOUR = 3_600_000;
+
+/** New York offset for a UTC instant (same DST rule as reports/et-days). */
+function etWeekday(ms: number): number {
+  const d = new Date(ms);
+  const y = d.getUTCFullYear();
+  // 2nd Sunday of March 07:00 UTC → 1st Sunday of November 06:00 UTC is EDT (-4).
+  const mar1 = Date.UTC(y, 2, 1);
+  const dstStart = mar1 + ((7 - new Date(mar1).getUTCDay()) % 7 + 7) * 86_400_000 + 7 * HOUR;
+  const nov1 = Date.UTC(y, 10, 1);
+  const dstEnd = nov1 + ((7 - new Date(nov1).getUTCDay()) % 7) * 86_400_000 + 6 * HOUR;
+  const offset = ms >= dstStart && ms < dstEnd ? -4 : -5;
+  return new Date(ms + offset * HOUR).getUTCDay();
+}
+
+/** Hours between two instants, Saturday/Sunday (New York) hours not counted. */
+export function weekdayHoursBetween(fromMs: number, toMs: number): number {
+  if (!(toMs > fromMs)) return 0;
+  let hours = 0;
+  // Walk hour by hour (max 60 days, then it is "very stale" anyway).
+  const cap = Math.min(toMs, fromMs + 60 * 24 * HOUR);
+  for (let t = fromMs; t < cap; t += HOUR) {
+    const slice = Math.min(HOUR, cap - t) / HOUR;
+    const wd = etWeekday(t);
+    if (wd !== 0 && wd !== 6) hours += slice;
+  }
+  if (toMs > cap) hours += ((toMs - cap) / HOUR) * (5 / 7);
+  return hours;
+}
+
+export type StallCompany = {
+  id: string;
+  name: string;
+  clientType: string;
+  /** Last successful read of this company (or its Gershon source), ISO or null. */
+  lastReadAt: string | null;
+  /** True when its posts only arrive through mirror-sync. */
+  mirrored: boolean;
+  /** Last collection error on its LinkedIn/X connection, if any. */
+  lastError: string | null;
+};
+
+export type StallUnit = {
+  key: string; // stable id for the once-a-day throttle
+  client: string; // company name for the subject
+  workspace: string;
+  workspaceId: string;
+  isPrimary: boolean;
+  companies: StallCompany[];
+  /** Workspace collector facts, for the reason. */
+  collector: {
+    agents: Array<{ label: string; version: string; lastSeenAt: string }>;
+    heartbeatLastAt: string | null;
+    stuckJob: { requestedAt: string; status: string; claimedAt?: string } | null;
+  };
+};
+
+export type StallVerdict = {
+  key: string;
+  client: string;
+  workspace: string;
+  stalled: boolean;
+  lastReadAt: string | null; // newest effective read across the unit
+  ownLastReadAt: string | null; // newest read of the client's own company
+  staleCompanies: Array<{ name: string; lastReadAt: string | null; mirrored: boolean; lastError: string | null }>;
+  totalCompanies: number;
+  reason: string;
+};
+
+const OWN_TYPES = new Set(["INTERNAL", "CAMPAIGN"]);
+
+function maxIso(values: Array<string | null | undefined>): string | null {
+  let best: number | null = null;
+  for (const v of values) {
+    if (!v) continue;
+    const t = Date.parse(v);
+    if (Number.isFinite(t) && (best === null || t > best)) best = t;
+  }
+  return best === null ? null : new Date(best).toISOString();
+}
+
+/** Effective read of a mirrored company: it reached the client only when mirror-sync last ran. */
+export function effectiveRead(c: StallCompany, mirrorSyncAt: string | null): string | null {
+  if (!c.mirrored) return c.lastReadAt;
+  if (!c.lastReadAt || !mirrorSyncAt) return null;
+  return Date.parse(c.lastReadAt) <= Date.parse(mirrorSyncAt) ? c.lastReadAt : mirrorSyncAt;
+}
+
+export function shortDate(iso: string | null): string {
+  if (!iso) return "never";
+  return new Date(iso).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+}
+
+/** Plain-words reason, most likely cause first. */
+export function stallReason(
+  unit: StallUnit,
+  stale: StallCompany[],
+  ctx: { now: number; hours: number; mirrorSyncAt: string | null; gershonLastReadAt: string | null },
+): string {
+  const stale24 = (iso: string | null) => !iso || weekdayHoursBetween(Date.parse(iso), ctx.now) >= ctx.hours;
+  const mirroredStale = stale.filter((c) => c.mirrored);
+  const ownStale = stale.filter((c) => !c.mirrored);
+
+  if (mirroredStale.length && mirroredStale.length >= ownStale.length) {
+    if (stale24(ctx.mirrorSyncAt)) {
+      return `mirror copy from the Gershon workspace not run since ${shortDate(ctx.mirrorSyncAt)}`;
+    }
+    if (stale24(ctx.gershonLastReadAt)) {
+      return `Gershon Chrome collector has not read anything since ${shortDate(ctx.gershonLastReadAt)}`;
+    }
+    return `Gershon Chrome collector skips ${mirroredStale.length} of this client's companies`;
+  }
+
+  const { agents, heartbeatLastAt, stuckJob } = unit.collector;
+  if (stuckJob) return `collection job stuck (${stuckJob.status} since ${shortDate(stuckJob.claimedAt || stuckJob.requestedAt)})`;
+  const lastAgent = agents.slice().sort((a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt))[0];
+  const lastRun = maxIso([heartbeatLastAt, lastAgent?.lastSeenAt]);
+  if (!lastRun) return "no Chrome collector has ever run in this workspace";
+  if (stale24(lastRun)) {
+    const v = lastAgent?.version ? ` (extension ${lastAgent.version})` : "";
+    return `Chrome collector offline since ${shortDate(lastRun)}${v}`;
+  }
+  const err = ownStale.find((c) => c.lastError)?.lastError;
+  if (err) return `collector runs but reads fail: ${err.slice(0, 90)}`;
+  return `collector runs but skips ${ownStale.length} companies`;
+}
+
+export function judgeUnit(
+  unit: StallUnit,
+  ctx: { now: number; hours: number; mirrorSyncAt: string | null; gershonLastReadAt: string | null },
+): StallVerdict {
+  const isStale = (iso: string | null) => !iso || weekdayHoursBetween(Date.parse(iso), ctx.now) >= ctx.hours;
+  const withRead = unit.companies.map((c) => ({ c, read: effectiveRead(c, ctx.mirrorSyncAt) }));
+  const own = withRead.filter((x) => OWN_TYPES.has(x.c.clientType));
+  const stale = withRead.filter((x) => isStale(x.read));
+  const lastReadAt = maxIso(withRead.map((x) => x.read));
+  const ownLastReadAt = maxIso(own.map((x) => x.read));
+
+  const nothingAtAll = withRead.length > 0 && isStale(lastReadAt);
+  const ownStopped = own.length > 0 && isStale(ownLastReadAt);
+  const stalled = nothingAtAll || ownStopped;
+
+  const staleCompanies = stale.map((x) => ({ name: x.c.name, lastReadAt: x.read, mirrored: x.c.mirrored, lastError: x.c.lastError }));
+  const reasonOver = ownStopped && !nothingAtAll ? own.filter((x) => isStale(x.read)).map((x) => x.c) : stale.map((x) => x.c);
+  return {
+    key: unit.key,
+    client: unit.client,
+    workspace: unit.workspace,
+    stalled,
+    lastReadAt,
+    ownLastReadAt,
+    staleCompanies,
+    totalCompanies: withRead.length,
+    reason: stalled ? stallReason(unit, reasonOver, ctx) : "",
+  };
+}
+
+/** Subject per the Gershon.AI standard (TOOL by Gershon.AI - CLIENT - What - el1 · el2). */
+export function stallSubjectParts(v: StallVerdict): { client: string; what: string; elements: string[] } {
+  const last = v.ownLastReadAt ?? v.lastReadAt;
+  const day = last ? new Date(last).toISOString().slice(0, 10) : "never";
+  return { client: v.client, what: "Data collection stopped", elements: [`⚠ last read ${day}`, v.reason] };
+}
+
+/** True when this unit was already alerted on this ET day. */
+export function alreadyAlerted(sent: Record<string, string>, key: string, dayKey: string): boolean {
+  return sent[key] === dayKey;
+}

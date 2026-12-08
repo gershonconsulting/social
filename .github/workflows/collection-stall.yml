@@ -1,0 +1,21 @@
+name: Collection stall alert (per client)
+# v4.95.0: one internal email per client whose data collection stopped (>24 weekday hours
+# without a read), max once per New York day, to tools@gershonconsulting.com.
+# Also keeps mirror-sync fresh (client workspaces only get posts through it).
+on:
+  schedule:
+    - cron: '23 * * * *'   # hourly, off the hour; the app sends at most one email per client per day
+  workflow_dispatch:
+
+jobs:
+  stall:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every client and alert
+        run: |
+          response=$(curl -s -o /tmp/stall.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${{ secrets.CF_CRON_SECRET }}" \
+            "https://social.gershon.ai/api/cron/collection-stall")
+          echo "HTTP $response"
+          head -c 4000 /tmp/stall.json; echo
+          if [ "$response" != "200" ]; then exit 1; fi

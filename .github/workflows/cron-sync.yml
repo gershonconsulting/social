@@ -2,19 +2,32 @@ name: Daily Sync Cron
 
 on:
   schedule:
-    # Run daily at 6:00 AM UTC
-    - cron: '0 6 * * *'
+    # 06:07 UTC daily (off the hour)
+    - cron: '7 6 * * *'
   workflow_dispatch:
     # Allow manual trigger from GitHub Actions UI
 
+# v4.95.0 fix: this workflow used secrets.CRON_SECRET, which does not match the app's
+# CRON_SECRET (every other workflow uses CF_CRON_SECRET). Every run since at least
+# 2026-11-08 got HTTP 401, so daily-sync, and with it mirror-sync (the only way client
+# workspaces get posts), never ran.
 jobs:
   daily-sync:
     runs-on: ubuntu-latest
     steps:
+      - name: Copy collected posts into client workspaces (mirror-sync)
+        run: |
+          response=$(curl -s -o /tmp/mirror.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${{ secrets.CF_CRON_SECRET }}" \
+            "https://social.gershon.ai/api/cron/mirror-sync")
+          echo "Mirror sync response: $response"
+          head -c 1500 /tmp/mirror.json; echo
+          if [ "$response" != "200" ]; then echo "Mirror sync failed with status $response"; exit 1; fi
       - name: Trigger daily sync
+        if: always()
         run: |
           response=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Authorization: Bearer ${{ secrets.CF_CRON_SECRET }}" \
             "https://social.gershon.ai/api/cron/daily-sync")
           echo "Daily sync response: $response"
           if [ "$response" != "200" ]; then
@@ -22,4 +35,3 @@ jobs:
             exit 1
           fi
           echo "Daily sync completed successfully"
-

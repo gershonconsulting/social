@@ -1,0 +1,101 @@
+// v4.95.0 — per-client collection-stall alert rules. Run: tsx tests/collection-stall.test.mts
+import assert from "node:assert/strict";
+import * as C from "../src/lib/alerts/collection-stall-core.ts";
+import * as G from "../src/lib/email/ga-subject.ts";
+import type { StallUnit, StallCompany } from "../src/lib/alerts/collection-stall-core.ts";
+const { weekdayHoursBetween, judgeUnit, effectiveRead, stallSubjectParts, alreadyAlerted } = ((C as any).default ?? C) as typeof C;
+const { gaSubject } = ((G as any).default ?? G) as typeof G;
+
+let n = 0;
+function t(name: string, fn: () => void) {
+  fn();
+  n++;
+  console.log("ok -", name);
+}
+const H = 3_600_000;
+const iso = (s: string) => new Date(s).toISOString();
+
+t("weekday hours: Fri 12:00 ET -> Mon 12:00 ET counts 24 h, not 72", () => {
+  // Dec 4 2026 is a Friday. 12:00 ET = 17:00 UTC.
+  const h = weekdayHoursBetween(Date.parse("2026-12-04T17:00:00Z"), Date.parse("2026-12-07T17:00:00Z"));
+  assert.equal(Math.round(h), 24);
+});
+
+t("weekday hours: plain weekday gap", () => {
+  assert.equal(Math.round(weekdayHoursBetween(Date.parse("2026-12-08T10:00:00Z"), Date.parse("2026-12-09T16:00:00Z"))), 30);
+});
+
+const co = (o: Partial<StallCompany>): StallCompany => ({ id: "x", name: "X", clientType: "COMPETITION", lastReadAt: null, mirrored: false, lastError: null, ...o });
+const unit = (companies: StallCompany[], collector?: Partial<StallUnit["collector"]>): StallUnit => ({
+  key: "org:1", client: "PhiTech", workspace: "PhiTech", workspaceId: "1", isPrimary: false, companies,
+  collector: { agents: [], heartbeatLastAt: null, stuckJob: null, ...collector },
+});
+const now = Date.parse("2026-12-08T18:00:00Z"); // Tuesday
+
+t("mirrored company is capped at the last mirror-sync run", () => {
+  const c = co({ mirrored: true, lastReadAt: iso("2026-12-08T17:00:00Z") });
+  assert.equal(effectiveRead(c, iso("2026-11-07T06:00:00Z")), iso("2026-11-07T06:00:00Z"));
+  assert.equal(effectiveRead(c, null), null);
+});
+
+t("client workspace with mirrors and mirror-sync never run -> stalled, reason = mirror copy", () => {
+  const v = judgeUnit(
+    unit([co({ name: "PhiTech", clientType: "INTERNAL", mirrored: true, lastReadAt: iso("2026-12-08T17:00:00Z") }), co({ mirrored: true, lastReadAt: iso("2026-12-08T16:00:00Z") })]),
+    { now, hours: 24, mirrorSyncAt: null, gershonLastReadAt: iso("2026-12-08T17:00:00Z") },
+  );
+  assert.equal(v.stalled, true);
+  assert.match(v.reason, /mirror copy .* not run since never/);
+});
+
+t("mirrors fresh and Gershon collector reading -> healthy", () => {
+  const v = judgeUnit(
+    unit([co({ name: "PhiTech", clientType: "INTERNAL", mirrored: true, lastReadAt: iso("2026-12-08T10:00:00Z") })]),
+    { now, hours: 24, mirrorSyncAt: iso("2026-12-08T12:00:00Z"), gershonLastReadAt: iso("2026-12-08T17:00:00Z") },
+  );
+  assert.equal(v.stalled, false);
+});
+
+t("Gershon collector off since Fri evening -> stalled Tue, reason names the collector", () => {
+  const read = iso("2026-12-05T02:09:00Z"); // Dec 4 21:09 ET
+  const v = judgeUnit(
+    unit([co({ name: "Gershon Consulting", clientType: "INTERNAL", lastReadAt: read })], { heartbeatLastAt: read, agents: [{ label: "Browser 1", version: "0.29.0", lastSeenAt: read }] }),
+    { now, hours: 24, mirrorSyncAt: null, gershonLastReadAt: read },
+  );
+  assert.equal(v.stalled, true);
+  assert.match(v.reason, /Chrome collector offline since 2026-12-05 02:09 UTC \(extension 0\.29\.0\)/);
+});
+
+t("workspace with no collector at all", () => {
+  const v = judgeUnit(unit([co({ name: "Valos", clientType: "INTERNAL" })]), { now, hours: 24, mirrorSyncAt: null, gershonLastReadAt: null });
+  assert.equal(v.stalled, true);
+  assert.equal(v.reason, "no Chrome collector has ever run in this workspace");
+});
+
+t("own page stale while competitors fresh -> stalled on own page, reason = read error", () => {
+  const fresh = iso("2026-12-08T15:00:00Z");
+  const v = judgeUnit(
+    unit([co({ name: "Amphasys", clientType: "CAMPAIGN", lastReadAt: iso("2026-11-30T15:00:00Z"), lastError: "no tweet cards found" }), co({ lastReadAt: fresh })], { heartbeatLastAt: fresh }),
+    { now, hours: 24, mirrorSyncAt: fresh, gershonLastReadAt: fresh },
+  );
+  assert.equal(v.stalled, true);
+  assert.match(v.reason, /reads fail: no tweet cards found/);
+});
+
+t("stuck queued job is reported first", () => {
+  const v = judgeUnit(unit([co({ name: "Altavia", clientType: "INTERNAL" })], { heartbeatLastAt: iso("2026-12-08T17:00:00Z"), stuckJob: { requestedAt: iso("2026-12-08T01:00:00Z"), status: "queued" } }), { now, hours: 24, mirrorSyncAt: null, gershonLastReadAt: null });
+  assert.match(v.reason, /collection job stuck \(queued since 2026-12-08 01:00 UTC\)/);
+});
+
+t("subject follows the Gershon.AI standard", () => {
+  const v = judgeUnit(unit([co({ name: "Meteor Biotech", clientType: "INTERNAL", mirrored: true, lastReadAt: iso("2026-12-01T10:00:00Z") })]), { now, hours: 24, mirrorSyncAt: null, gershonLastReadAt: iso("2026-12-08T17:00:00Z") });
+  const p = stallSubjectParts({ ...v, client: "Meteor Biotech" });
+  const s = gaSubject("Social", p.client, p.what, p.elements);
+  assert.equal(s, "Social by Gershon.AI - Meteor Biotech - Data collection stopped - ⚠ last read never · mirror copy from the Gershon workspace not run since never");
+});
+
+t("once per client per day", () => {
+  assert.equal(alreadyAlerted({ "org:1": "2026-12-08" }, "org:1", "2026-12-08"), true);
+  assert.equal(alreadyAlerted({ "org:1": "2026-12-07" }, "org:1", "2026-12-08"), false);
+});
+
+console.log(`${n} collection-stall tests passed`);

@@ -1,6 +1,19 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
+
+## v4.95.0 — Why 8 clients had no data + per-client "Data collection stopped" alert (2026-12-08)
+- Olivier: PhiTech, Amphasys, Meteor Biotech, Gershon Consulting, Urban Factory, MAbSilico, Valos, Altavia — no data although Internal / Competitors / Partners lists are filled in.
+- Cause 1 (client workspaces): their companies are mirrors of Gershon-workspace sources; posts only reach them through /api/cron/mirror-sync, which was only called by daily-sync. `.github/workflows/cron-sync.yml` used `secrets.CRON_SECRET` (every other workflow uses `CF_CRON_SECRET`): every daily-sync run since at least 2026-11-08 returned HTTP 401, so mirror-sync never ran.
+- Cause 2 (all, incl. Gershon Consulting): the Gershon Chrome collector (extension 0.29.0 is installed) stopped after Dec 4 21:09 ET ("tabs.update failed: No tab with id …" = collector tab closed); Daily briefs Dec 5 and Dec 6 = 0 posts. Collection resumed Dec 8 (508 posts in 24 h at 18:40 UTC).
+- Cause 3: the old health-check watched ONE platform-wide signal (newest post anywhere), so one client read = "healthy" for everyone; it could never fire per client.
+- ✅ cron-sync.yml: `CF_CRON_SECRET`, plus its own mirror-sync step (runs even if daily-sync fails), 06:07 UTC.
+- ✅ Per-client alert: `src/lib/alerts/collection-stall(-core).ts`, `/api/cron/collection-stall` (GET preview / POST send, Bearer CRON_SECRET), `.github/workflows/collection-stall.yml` hourly at :23. Unit = client workspace (named by its INTERNAL company) or a CAMPAIGN/INTERNAL company of the Gershon workspace + its Competitor Watch. Stalled = its own company or all its companies without a successful read for 24 weekday hours (Sat/Sun New York not counted; env COLLECTION_STALL_HOURS). Mirrored companies count as read only up to the last mirror-sync. ONE email per stalled client per New York day to tools@gershonconsulting.com (internal only; env COLLECTION_STALL_TO accepts only @gershonconsulting.com), subject `Social by Gershon.AI - <Client> - Data collection stopped - ⚠ last read <date> · <reason>`. Reasons: mirror copy not run / Gershon collector offline (version) / job stuck / no collector in workspace / reads fail (last error). POST also runs mirror-sync when its last run is older than 6 h (`Setting mirror_sync_last`, stamped by mirror-sync). No weekend emails.
+- Tests: tests/collection-stall.test.mts (11). tsc clean, npm test green.
+- ❌ Not yet seen live: first hourly run after deploy (GitHub schedules can run late). No test email was sent.
+- ❌ Duplicate Amphasys company in the Gershon workspace: "Amphasys" (cmv6rya4i…, 0 posts) and "Amphasys Bioprocessing" (cmwjfoooj…, posts). Merge/archive one in Companies (admin), not done here (data change).
+- ❌ Collector tab keeps getting closed in Browser 1 (Dec 4 and Nov 25): keep the Chrome with the Social extension open and do not let other sessions close its tab.
+- ❌ cron-worker (Cloudflare) not extended: the alert runs on GitHub Actions only.
 
 ## v4.94.0 — Gershon's own Social status in the weekly platform report (2026-12-07)
 - Olivier: "Social is working for me" but the W49 report showed Gershon Consulting "0 companies watched (need 10)".
