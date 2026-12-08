@@ -2,7 +2,7 @@
 // Olivier 2026-12-01: "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — Major Highlights — date"
 import assert from "node:assert/strict";
 import * as M from "../src/lib/reports/ops/competitive-subject";
-const { competitiveSubjectLine, majorHighlights, subjectDate } = ((M as any).competitiveSubjectLine ? M : (M as any).default) as typeof M;
+const { competitiveSubjectLine, majorHighlights, subjectDate, pickWorkspaceCompany } = ((M as any).competitiveSubjectLine ? M : (M as any).default) as typeof M;
 
 const base = {
   dayKey: "2026-12-04",
@@ -35,4 +35,17 @@ assert.ok(competitiveSubjectLine(base, "Gershon Consulting").startsWith("Social 
 // Nothing posted → problem flagged with ⚠.
 const empty = { ...base, level: "critical" as const, week: { published: 0, topics: [] }, rows: base.rows.map((r) => ({ ...r, publishedWeek: 0 })), weekly: [{ total: 0 }, { total: 0 }] };
 assert.ok(competitiveSubjectLine(empty, "Meteor Biotech", "Amos Lee").includes("Competitive report - ⚠ No competitor or partner post this week"));
-console.log("ok: competitive subject 5/5");
+// v4.94.1: CLIENT is the company, the person stays in the elements once.
+const cos = [
+  { id: "a", name: "Enzymicals AG", clientType: "CLIENT" },
+  { id: "b", name: "Rival Inc", clientType: "COMPETITION" },
+];
+assert.equal(pickWorkspaceCompany(cos, ["competitors:a"], "Dr. David Liese"), "Enzymicals AG");
+assert.equal(pickWorkspaceCompany([{ id: "b", name: "Rival Inc", clientType: "COMPETITION" }], [], "Dr. David Liese"), "Dr. David Liese");
+assert.equal(pickWorkspaceCompany([{ id: "x", name: "A", clientType: "CLIENT" }, { id: "y", name: "B", clientType: "COMPANY" }], ["competitors:y"], "w"), "B");
+const s1 = competitiveSubjectLine(base, "Enzymicals AG", "Dr. David Liese");
+assert.ok(s1.startsWith("Social by Gershon.AI - Enzymicals AG - Competitive report - ") && s1.includes(" · Dr. David Liese · Dec 4, 2026"));
+// Same name as client and person → shown once.
+const s2 = competitiveSubjectLine(base, "Dr. David Liese", "Dr. David Liese");
+assert.equal(s2.split("Dr. David Liese").length - 1, 1);
+console.log("ok: competitive subject 9/9");
