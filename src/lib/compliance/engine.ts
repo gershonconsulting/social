@@ -10,6 +10,7 @@ import prisma from "@/lib/db";
 import { getExpectedPostingDates } from "./schedule";
 import { format, parseISO, eachDayOfInterval } from "date-fns";
 import { toZonedTime, formatInTimeZone } from "date-fns-tz";
+import { isOurWorkType, loadDeliveries, splitOurWork, PUBLISH_ONLY_FROM } from "@/lib/publish-only";
 
 export interface ComplianceRunResult {
   clientId: string;
@@ -19,6 +20,10 @@ export interface ComplianceRunResult {
   datesExpected: number;
   datesVerified: number;
   datesMissing: number;
+  /** Posts the company made itself (not through Publish) on days under the Publish-only rule; not counted as ours. */
+  companyPosts: number;
+  /** Stored rows whose status or verified count changed in this run. */
+  rowsChanged: number;
 }
 
 /**
@@ -60,7 +65,7 @@ export async function recomputeCompliance(
   const rangeStartStr = format(localStart, "yyyy-MM-dd");
   const rangeEndStr = format(localEnd, "yyyy-MM-dd");
 
-  const posts = await prisma.socialPost.findMany({
+  const collected = await prisma.socialPost.findMany({
     where: {
       clientId,
       platformConnectionId,
@@ -68,6 +73,33 @@ export async function recomputeCompliance(
     },
     orderBy: { publishedAtUtc: "asc" },
   });
+
+  // Publish-only rule (from 2026-12-01): for our companies only posts published
+  // through Publish count. Earlier days keep every collected post.
+  let posts = collected;
+  let companyPosts = 0;
+  if (isOurWorkType(client.clientType) && rangeEndStr >= PUBLISH_ONLY_FROM) {
+    const deliveries = (await loadDeliveries([clientId], rangeStartStr, rangeEndStr)).filter(
+      (d) => d.platform === String(platform)
+    );
+    const split = splitOurWork(
+      clientId,
+      collected,
+      deliveries,
+      (d, date) =>
+        ({
+          // A delivery the tracker has not collected yet still counts for its day.
+          id: "",
+          platform,
+          publishedDateLocal: date,
+          postUrl: d.postUrl,
+          externalPostId: d.externalPostId,
+        }) as (typeof collected)[number],
+      { first: rangeStartStr, last: rangeEndStr }
+    );
+    posts = split.ours;
+    companyPosts = split.company.length;
+  }
 
   // Group posts by date
   const postsByDate = new Map<string, typeof posts>();
@@ -89,6 +121,12 @@ export async function recomputeCompliance(
   let datesMissing = 0;
 
   const upserts: Promise<unknown>[] = [];
+  const before = await prisma.dailyCompliance.findMany({
+    where: { clientId, platformConnectionId, dateLocal: { in: allLocalDates } },
+    select: { dateLocal: true, status: true, verifiedPostCount: true, expectedFlag: true },
+  });
+  const beforeByDate = new Map(before.map((r) => [r.dateLocal, r]));
+  let rowsChanged = 0;
 
   for (const dateStr of allLocalDates) {
     const isExpected = expectedDates.has(dateStr);
@@ -117,7 +155,7 @@ export async function recomputeCompliance(
       // Verified
       status = ComplianceStatus.GREEN;
       const primary = dayPosts[0];
-      primaryPostId = primary.id;
+      primaryPostId = primary.id || null; // "" = Publish delivery not collected yet
       primaryPostUrl = primary.postUrl;
       datesVerified++;
     } else if (!isConnected || hasExpiredToken) {
@@ -136,6 +174,9 @@ export async function recomputeCompliance(
       status = ComplianceStatus.RED;
       datesMissing++;
     }
+
+    const prev = beforeByDate.get(dateStr);
+    if (prev && (prev.status !== status || prev.verifiedPostCount !== dayPosts.length || prev.expectedFlag !== shouldExpect)) rowsChanged++;
 
     upserts.push(
       prisma.dailyCompliance.upsert({
@@ -186,6 +227,8 @@ export async function recomputeCompliance(
     datesExpected,
     datesVerified,
     datesMissing,
+    companyPosts,
+    rowsChanged,
   };
 }
 

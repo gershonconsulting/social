@@ -2,6 +2,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { ClientStatus, ClientType, ComplianceStatus } from "@prisma/client";
+import { PUBLISH_ONLY_FROM, splitByClient } from "@/lib/publish-only";
 
 /**
  * GET /api/campaigns/attainment
@@ -13,6 +14,10 @@ import { ClientStatus, ClientType, ComplianceStatus } from "@prisma/client";
  *   pct = expected posting days that were MET (DailyCompliance.status = GREEN)
  *         ÷ expected posting days (DailyCompliance.expectedFlag = true)
  * So 100% = every scheduled post actually went out.
+ *
+ * Publish-only rule (2026-12-09): from 2026-12-01 a day is MET only by a post published
+ * through Publish (computed into DailyCompliance by the compliance engine). Posts the
+ * company made itself are reported apart as `companyPosts` per period, never in pct.
  *
  * Scope: clients with clientType = CAMPAIGN, not ARCHIVED.
  *
@@ -81,11 +86,11 @@ function ymdUTC(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-type Bucket = { expected: number; met: number; pct: number | null; label: string };
+type Bucket = { expected: number; met: number; pct: number | null; label: string; companyPosts: number };
 
 function emptyBuckets(windows: Window[]): Record<string, Bucket> {
   const o: Record<string, Bucket> = {};
-  for (const w of windows) o[w.key] = { expected: 0, met: 0, pct: null, label: w.label };
+  for (const w of windows) o[w.key] = { expected: 0, met: 0, pct: null, label: w.label, companyPosts: 0 };
   return o;
 }
 
@@ -154,6 +159,37 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // Company-made posts (not our work) from the Publish-only cut-over, per window.
+    if (rangeEnd >= PUBLISH_ONLY_FROM) {
+      const first = rangeStart < PUBLISH_ONLY_FROM ? PUBLISH_ONLY_FROM : rangeStart;
+      const campaignClients = await prisma.client.findMany({
+        where: { clientType: ClientType.CAMPAIGN, status: { not: ClientStatus.ARCHIVED } },
+        select: { id: true, name: true, slug: true, clientType: true },
+      });
+      const collected = await prisma.socialPost.findMany({
+        where: { clientId: { in: campaignClients.map((c) => c.id) }, publishedDateLocal: { gte: first, lte: rangeEnd } },
+        select: { clientId: true, publishedDateLocal: true, platform: true, externalPostId: true, postUrl: true },
+      });
+      type Row = (typeof collected)[number];
+      const split = await splitByClient<Row>(campaignClients, collected, { first, last: rangeEnd }, (d, date, clientId) => ({
+        clientId, publishedDateLocal: date, platform: d.platform as Row["platform"], externalPostId: d.externalPostId ?? "", postUrl: d.postUrl,
+      }));
+      for (const r of split.company) {
+        let c = perCampaign.get(r.clientId);
+        if (!c) {
+          const cl = campaignClients.find((x) => x.id === r.clientId)!;
+          c = { id: cl.id, name: cl.name, slug: cl.slug, periods: emptyBuckets(windows) };
+          perCampaign.set(r.clientId, c);
+        }
+        for (const w of windows) {
+          if (r.publishedDateLocal >= w.start && r.publishedDateLocal <= w.end) {
+            totals[w.key].companyPosts++;
+            c.periods[w.key].companyPosts++;
+          }
+        }
+      }
+    }
+
     finalize(totals);
 
     // Diagnostics: if nothing came back, say WHY (no campaigns tagged vs. no
@@ -176,7 +212,7 @@ export async function GET(req: NextRequest) {
       data: {
         generatedAt: new Date().toISOString(),
         timezone: TZ,
-        basis: "expected posting days met / expected posting days (DailyCompliance)",
+        basis: "expected posting days met / expected posting days (DailyCompliance). From 2026-12-01 only posts published through Publish count; posts the company made itself are in companyPosts.",
         scope: "clientType=CAMPAIGN, not archived",
         periods: totals,
         campaigns,

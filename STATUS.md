@@ -2,6 +2,17 @@
 
 Last updated: 2026-12-09
 
+## v4.96.0 — Attainment, compliance and monthly campaign figures use Publish-only (2026-12-09)
+- Olivier 2026-12-09 ("Attainment too"): from 2026-12-01 only posts published through Publish count as our work; posts the company made itself are not our job. Months before Dec 2026 keep the old rule.
+- ✅ One shared rule `src/lib/publish-only.ts` (`splitOurWork`, `splitByClient`, `loadDeliveries`; matching = `postKey` of promote/published.ts, same as Social's feed and Social Tracking v0.10.0). Applies to CAMPAIGN and INTERNAL companies only.
+- ✅ DailyCompliance (`compliance/engine.ts`): a day is GREEN only with a Publish post (a delivery not collected yet still counts). Result now also returns `companyPosts` and `rowsChanged`. No schema change.
+- ✅ /api/campaigns/attainment: pct from the recomputed DailyCompliance; new `companyPosts` per period/campaign (not in pct).
+- ✅ /api/campaigns/monthly + /r/<token> report data: postsPublished, engagement, attainment Publish-only; new `companyPosts` per company and in totals (API version unchanged, additive field; NOT shown in client pages).
+- ✅ posting-alerts (internal Monday alert) derived fallback uses the same rule.
+- ✅ Recompute path for stored Dec rows: GET /api/cron/recompute-publish-only (Bearer CRON_SECRET, from >= 2026-12-01 only) + workflow `recompute-publish-only.yml` (manual). Updates derived numbers, deletes nothing; prints rowsChanged.
+- Tests: tests/publish-only.test.mts (8: Dec Publish counts; Dec non-Publish not counted but in company list; November unchanged; uncollected delivery; other company's delivery). tsc clean, npm test green, next build ok.
+- ❌ Not covered: engine-level test (needs a database).
+
 ## v4.95.2 / v4.95.3 — Daily Sync: which clients "fail" and why (2026-12-09)
 - Olivier: which clients fail in the Daily Sync legacy batches, and why.
 - ✅ v4.95.2 (PR #78, live build 541, commit cf48f95): legacy batches now return and the workflow prints `{client, platform, error}` per failure (errors sanitized: tokens masked, 200 chars). Run 48391765834 (manual, SUCCESS) gave the evidence: 45 failures, ALL on X/Twitter, none on LinkedIn.

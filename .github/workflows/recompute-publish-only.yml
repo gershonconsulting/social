@@ -1,0 +1,41 @@
+name: Recompute compliance (Publish-only rule)
+
+# v4.96.0: recompute DailyCompliance from 2026-12-01 under the Publish-only rule
+# (updates derived numbers only, deletes nothing). Manual run; prints how many
+# stored rows changed.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "First day (YYYY-MM-DD, not before 2026-12-01)"
+        default: "2026-12-01"
+      to:
+        description: "Last day (YYYY-MM-DD); empty = today (UTC)"
+        default: ""
+
+jobs:
+  recompute:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recompute in batches
+        env:
+          FROM: ${{ github.event.inputs.from }}
+          TO: ${{ github.event.inputs.to }}
+        run: |
+          base="https://social.gershon.ai/api/cron/recompute-publish-only"
+          auth="Authorization: Bearer ${{ secrets.CF_CRON_SECRET }}"
+          from="${FROM:-2026-12-01}"; to="${TO:-$(date -u +%F)}"
+          cursor=""; i=0; changed=0; processed=0; failed=0; company=0
+          while [ $i -lt 40 ]; do
+            i=$((i+1))
+            url="$base?from=$from&to=$to&limit=25"
+            if [ -n "$cursor" ]; then url="$url&cursor=$cursor"; fi
+            code=$(curl -s -m 95 -o /tmp/b.json -w "%{http_code}" -H "$auth" "$url" || true)
+            echo "batch $i HTTP $code"; head -c 300 /tmp/b.json; echo
+            if [ "$code" != "200" ]; then exit 1; fi
+            read c p f k cur < <(python3 -c 'import json;d=json.load(open("/tmp/b.json"));print(d.get("rowsChanged",0),d.get("processed",0),d.get("failed",0),d.get("companyPosts",0),(d.get("next") or {}).get("cursor") or "-")')
+            changed=$((changed+c)); processed=$((processed+p)); failed=$((failed+f)); company=$((company+k))
+            if [ "$cur" = "-" ]; then break; fi
+            cursor="$cur"
+          done
+          echo "TOTAL companies=$processed failed=$failed rowsChanged=$changed companyPosts=$company range=$from..$to"

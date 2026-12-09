@@ -88,6 +88,7 @@ export async function GET(req: NextRequest) {
         attainmentPct: c.attainmentPct,
         // ── context ──
         totalEngagement: c.totalEngagement,
+        companyPosts: c.companyPosts,
         status: c.status,
         basis: c.basis,
         previous: c.previous,
@@ -114,7 +115,7 @@ export async function GET(req: NextRequest) {
         objective: report.objective,
         scope: report.scope,
         basisNote:
-          "A day counts as met when at least one tracked platform published that day. basis=compliance means verified from DailyCompliance; basis=derived means the objective was inferred from the posting schedule because compliance has not been computed for that month.",
+          "Publish-only rule: from 2026-12-01 postsPublished, engagement and attainment count only posts published through Publish; posts the company made itself are in companyPosts (not our work). Months before December 2026 count every collected post. A day counts as met when at least one tracked platform published that day. basis=compliance means verified from DailyCompliance; basis=derived means the objective was inferred from the posting schedule because compliance has not been computed for that month.",
         totals: report.totals,
         companies,
         shareUrl: report.shareUrl,
