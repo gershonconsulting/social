@@ -8,7 +8,7 @@ Last updated: 2026-12-08
 - ✅ `.github/workflows/cron-sync.yml` loops prep then batches (max 40, each curl capped at 95 s) and fails on any non-200.
 - Tests: tests/daily-sync-batch.test.mts (8). tsc clean, npm test green.
 - First manual run after merge of #75 still timed out in `prep` (legacy fetch for all clients was inside it): split out as `legacy` stage; no per-batch SyncJob row is written any more.
-- ❌ Real scheduled/manual run result: see line added after the run (if absent, not run yet).
+- ✅ Live (build 539, commit 2452f48). Manual Daily Sync run 2026-12-09 03:14 UTC (run 48219446300): mirror-sync 200, prep 200, legacy batches all 200, compliance batches 200, workflow SUCCESS, no 524. Some clients report sync failures inside legacy batches (counted, not fatal).
 
 ## v4.95.0 — Why 8 clients had no data + per-client "Data collection stopped" alert (2026-12-08)
 - Olivier: PhiTech, Amphasys, Meteor Biotech, Gershon Consulting, Urban Factory, MAbSilico, Valos, Altavia — no data although Internal / Competitors / Partners lists are filled in.
