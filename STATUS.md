@@ -11,7 +11,8 @@ Last updated: 2026-12-09
 - ✅ posting-alerts (internal Monday alert) derived fallback uses the same rule.
 - ✅ Recompute path for stored Dec rows: GET /api/cron/recompute-publish-only (Bearer CRON_SECRET, from >= 2026-12-01 only) + workflow `recompute-publish-only.yml` (manual). Updates derived numbers, deletes nothing; prints rowsChanged.
 - Tests: tests/publish-only.test.mts (8: Dec Publish counts; Dec non-Publish not counted but in company list; November unchanged; uncollected delivery; other company's delivery). tsc clean, npm test green, next build ok.
-- ❌ Not covered: engine-level test (needs a database).
+- ✅ Merged (PR #80) and live: /api/ping build 544, commit 53d34d4. Recompute run 48397159816 (Dec 1-9, 25 CAMPAIGN/INTERNAL companies, 0 failed): 30 stored rows changed, 163 company-made posts left out of the counts. Nothing deleted.
+- ❌ Not covered: engine-level test (needs a database). Client-facing: next client monthly (Dec) sends 2027-01-01; client.gershon.ai/Promote pulls /api/campaigns/attainment and /monthly on demand.
 
 ## v4.95.2 / v4.95.3 — Daily Sync: which clients "fail" and why (2026-12-09)
 - Olivier: which clients fail in the Daily Sync legacy batches, and why.
