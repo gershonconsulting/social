@@ -4,9 +4,10 @@ Last updated: 2026-12-08
 
 ## v4.95.1 — Daily Sync no longer times out (HTTP 524) (2026-12-08)
 - Cause: after the 401 fix, /api/cron/daily-sync ran legacy fetch + compliance recompute for ~294 clients in ONE request and hit Cloudflare's 100 s limit.
-- ✅ `/api/cron/daily-sync` now one stage per call: `?stage=prep` (one-shots + legacy fetch), then `?stage=compliance&cursor=<id>&limit=25` (max 50, 60 s budget, returns `next` cursor or null). Mirror-sync no longer called from it (workflow step does it). No schema change, no data deleted. Logic `src/lib/jobs/daily-sync-batch.ts`.
+- ✅ `/api/cron/daily-sync` now one stage per call: `?stage=prep` (one-shots only), `?stage=legacy&limit=10` (legacy fetch + followers per client, cursor), then `?stage=compliance&limit=25` (max 50, 60 s budget, returns `next` cursor or null). Mirror-sync no longer called from it (workflow step does it). No schema change, no data deleted. Logic `src/lib/jobs/daily-sync-batch.ts`.
 - ✅ `.github/workflows/cron-sync.yml` loops prep then batches (max 40, each curl capped at 95 s) and fails on any non-200.
 - Tests: tests/daily-sync-batch.test.mts (8). tsc clean, npm test green.
+- First manual run after merge of #75 still timed out in `prep` (legacy fetch for all clients was inside it): split out as `legacy` stage; no per-batch SyncJob row is written any more.
 - ❌ Real scheduled/manual run result: see line added after the run (if absent, not run yet).
 
 ## v4.95.0 — Why 8 clients had no data + per-client "Data collection stopped" alert (2026-12-08)

@@ -16,7 +16,8 @@ export const runtime = 'edge';
  *
  * v4.95.1: one stage per call so no request nears Cloudflare's 100 s limit
  * (it returned HTTP 524 when everything ran in one call):
- *   GET ?stage=prep                         one-shots + legacy fetch -> next: compliance
+ *   GET ?stage=prep                         one-shots only (fast)
+ *   GET ?stage=legacy&cursor=<id>&limit=10  legacy fetch + followers, a few clients per call
  *   GET ?stage=compliance&cursor=<id>&limit=25   one batch -> next cursor or null
  * Mirror-sync is called by the workflow itself (own step), not from here.
  *
@@ -25,7 +26,7 @@ export const runtime = 'edge';
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { runDailySync } from "@/lib/jobs/sync";
+import { runDailySyncForClient } from "@/lib/jobs/sync";
 import prisma from "@/lib/db";
 import { recomputeClientCompliance } from "@/lib/compliance/engine";
 import { ClientStatus } from "@prisma/client";
@@ -57,34 +58,53 @@ export async function GET(req: NextRequest) {
     // v4.69.0: every client's competitors from Radar (one-shot, marker-guarded).
     await importRadarCompetitorsOnce();
 
-    // Legacy server-side post fetch (covers non-LinkedIn/X platforms).
-    let legacy: { ran: boolean; error?: string } = { ran: false };
-    try {
-      await runDailySync(null);
-      legacy = { ran: true };
-    } catch (e) {
-      legacy = { ran: false, error: e instanceof Error ? e.message : String(e) };
-    }
     // v4.29.0: Phantombuster retired; the Chrome extension is the collection path.
     return NextResponse.json({
       success: true,
       stage,
-      legacySync: legacy,
-      next: { stage: "compliance", cursor: null },
+      next: { stage: "legacy", cursor: null },
       timestamp,
     });
   }
 
-  // stage === "compliance": one bounded batch of active clients, ordered by id.
-  try {
+  // Active clients, ordered by id, one bounded page after the cursor.
+  const page = async () => {
     const rows = await prisma.client.findMany({
       where: { status: ClientStatus.ACTIVE, ...(cursor ? { id: { gt: cursor } } : {}) },
       select: { id: true },
       orderBy: { id: "asc" },
       take: limit + 1,
     });
-    const more = rows.length > limit;
-    const ids = rows.slice(0, limit).map((r) => r.id);
+    return { more: rows.length > limit, ids: rows.slice(0, limit).map((r) => r.id) };
+  };
+
+  if (stage === "legacy") {
+    // Legacy server-side post fetch + follower snapshots (non-LinkedIn/X platforms).
+    try {
+      const { more, ids } = await page();
+      const r = await runBatch(ids, more, async (id) => {
+        const x = await runDailySyncForClient(id);
+        if (x.failed > 0) throw new Error("sync failed");
+      });
+      return NextResponse.json({
+        success: true,
+        stage,
+        processed: r.processed,
+        failed: r.failed,
+        next: r.next ? { stage: "legacy", cursor: r.next } : { stage: "compliance", cursor: null },
+        timestamp,
+      });
+    } catch (e) {
+      return NextResponse.json(
+        { success: false, stage, error: e instanceof Error ? e.message : String(e), timestamp },
+        { status: 500 },
+      );
+    }
+  }
+
+  // stage === "compliance": one bounded batch of active clients, ordered by id.
+  try {
+    const { more, ids } = await page();
     const rangeEnd = new Date();
     const rangeStart = subDays(rangeEnd, 2);
     const r = await runBatch(ids, more, async (id) => {

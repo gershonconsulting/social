@@ -308,6 +308,28 @@ export async function runDailySync(triggeredById: string | null = null): Promise
 }
 
 /**
+ * v4.95.1: legacy daily fetch for ONE client (used by the batched daily-sync
+ * stage so no request runs near Cloudflare's 100 s limit). Same work per client
+ * as runDailySync; throws only on setup errors, sync failures are returned.
+ */
+export async function runDailySyncForClient(clientId: string): Promise<{ failed: number }> {
+  const client = await prisma.client.findUnique({
+    where: { id: clientId },
+    include: { platformConnections: { where: { isEnabled: true } } },
+  });
+  if (!client) return { failed: 0 };
+  const since = startOfDay(subDays(new Date(), 2));
+  const until = endOfDay(new Date());
+  let failed = 0;
+  for (const conn of client.platformConnections) {
+    const result = await syncPlatformConnection(conn.id, since, until, null);
+    if (!result.success) failed++;
+  }
+  await syncFollowerSnapshots(client.id).catch(() => { failed++; });
+  return { failed };
+}
+
+/**
  * Run a backfill for a specific client from a start date.
  */
 export interface PlatformSyncResult {
