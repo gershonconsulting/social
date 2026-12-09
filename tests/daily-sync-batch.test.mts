@@ -19,6 +19,9 @@ await t("compliance with cursor and clamped limit", () => {
   assert.equal(P("stage=compliance&limit=0").limit, 1);
   assert.equal(P("stage=compliance&limit=x").limit, DEFAULT_LIMIT);
 });
+await t("legacy stage parsed", () => {
+  assert.equal(P("stage=legacy&limit=10").stage, "legacy");
+});
 await t("unknown stage and unsafe cursor are ignored", () => {
   assert.equal(P("stage=evil").stage, "prep");
   assert.equal(P("stage=compliance&cursor=a'%20OR%201").cursor, null);

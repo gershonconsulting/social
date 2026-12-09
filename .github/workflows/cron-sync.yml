@@ -23,25 +23,28 @@ jobs:
           echo "Mirror sync response: $response"
           head -c 1500 /tmp/mirror.json; echo
           if [ "$response" != "200" ]; then echo "Mirror sync failed with status $response"; exit 1; fi
-      - name: Trigger daily sync (prep, then compliance in batches)
+      - name: Trigger daily sync (prep, legacy fetch and compliance in batches)
         if: always()
         run: |
           base="https://social.gershon.ai/api/cron/daily-sync"
           auth="Authorization: Bearer ${{ secrets.CF_CRON_SECRET }}"
-          code=$(curl -s -m 95 -o /tmp/prep.json -w "%{http_code}" -H "$auth" "$base?stage=prep")
-          echo "Prep response: $code"; head -c 500 /tmp/prep.json; echo
           fail=0
+          code=$(curl -s -m 95 -o /tmp/prep.json -w "%{http_code}" -H "$auth" "$base?stage=prep" || true)
+          echo "Prep response: $code"; head -c 300 /tmp/prep.json; echo
           if [ "$code" != "200" ]; then fail=1; fi
-          cursor=""; i=0
-          while [ $i -lt 40 ]; do
-            i=$((i+1))
-            url="$base?stage=compliance&limit=25"
-            if [ -n "$cursor" ]; then url="$url&cursor=$cursor"; fi
-            code=$(curl -s -m 95 -o /tmp/batch.json -w "%{http_code}" -H "$auth" "$url")
-            echo "Batch $i response: $code"; head -c 300 /tmp/batch.json; echo
-            if [ "$code" != "200" ]; then fail=1; break; fi
-            cursor=$(python3 -c 'import json;d=json.load(open("/tmp/batch.json"));n=d.get("next");print(n["cursor"] if n else "")')
-            if [ -z "$cursor" ]; then break; fi
+          for stage in legacy compliance; do
+            if [ "$stage" = "legacy" ]; then limit=10; else limit=25; fi
+            cursor=""; i=0
+            while [ $i -lt 60 ]; do
+              i=$((i+1))
+              url="$base?stage=$stage&limit=$limit"
+              if [ -n "$cursor" ]; then url="$url&cursor=$cursor"; fi
+              code=$(curl -s -m 95 -o /tmp/batch.json -w "%{http_code}" -H "$auth" "$url" || true)
+              echo "$stage batch $i response: $code"; head -c 250 /tmp/batch.json; echo
+              if [ "$code" != "200" ]; then fail=1; break; fi
+              cursor=$(python3 -c 'import json;d=json.load(open("/tmp/batch.json"));n=d.get("next") or {};print(n.get("cursor") or "" if n.get("stage")==d.get("stage") else "")')
+              if [ -z "$cursor" ]; then break; fi
+            done
           done
           if [ $fail -ne 0 ]; then echo "Daily sync failed"; exit 1; fi
           echo "Daily sync completed successfully"

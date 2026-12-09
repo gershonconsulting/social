@@ -7,7 +7,7 @@
  * returns `next` (a cursor) until the stage is finished; the workflow loops.
  */
 
-export type DailySyncStage = "prep" | "compliance";
+export type DailySyncStage = "prep" | "legacy" | "compliance";
 
 export interface DailySyncParams {
   stage: DailySyncStage;
@@ -21,7 +21,8 @@ export const MAX_LIMIT = 50;
 export const BATCH_BUDGET_MS = 60_000;
 
 export function parseDailySyncParams(sp: URLSearchParams): DailySyncParams {
-  const stage: DailySyncStage = sp.get("stage") === "compliance" ? "compliance" : "prep";
+  const st = sp.get("stage");
+  const stage: DailySyncStage = st === "compliance" || st === "legacy" ? st : "prep";
   const rawCursor = sp.get("cursor");
   const cursor = rawCursor && /^[A-Za-z0-9_-]{1,64}$/.test(rawCursor) ? rawCursor : null;
   const n = Number.parseInt(sp.get("limit") ?? "", 10);
