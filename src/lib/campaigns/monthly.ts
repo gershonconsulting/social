@@ -34,6 +34,7 @@ import prisma from "@/lib/db";
 import raw from "@/lib/db-raw";
 import { ClientStatus, ClientType, ComplianceStatus, PostingMode } from "@prisma/client";
 import { siteUrl } from "@/lib/site";
+import { splitByClient } from "@/lib/publish-only";
 
 export const APP_URL = siteUrl();
 export const REPORT_API_VERSION = 1;
@@ -58,6 +59,11 @@ export interface CampaignMonth {
   attainmentPct: number | null;
   /** Context, not a headline metric. */
   totalEngagement: number;
+  /**
+   * Posts the company made itself (not through Publish) from 2026-12-01 on. NOT part of
+   * postsPublished / engagement / attainment (Publish-only rule); kept so nothing is lost.
+   */
+  companyPosts: number;
   engagementBreakdown: { likes: number; comments: number; shares: number };
   basis: Basis;
   platforms: PlatformSplit[];
@@ -90,6 +96,7 @@ export interface CampaignMonthlyReport {
   totals: {
     companies: number;
     postsPublished: number;
+    companyPosts: number;
     objectiveDays: number;
     daysMet: number;
     daysMissed: number;
@@ -374,7 +381,7 @@ export async function buildCampaignMonthlyReport(
       status: { not: ClientStatus.ARCHIVED },
       ...(opts.clientId ? { id: opts.clientId } : {}),
     },
-    select: { id: true, name: true, slug: true },
+    select: { id: true, name: true, slug: true, clientType: true },
     orderBy: { name: "asc" },
   });
   const ids = clients.map((c) => c.id);
@@ -393,6 +400,7 @@ export async function buildCampaignMonthlyReport(
       totals: {
         companies: 0,
         postsPublished: 0,
+        companyPosts: 0,
         objectiveDays: 0,
         daysMet: 0,
         daysMissed: 0,
@@ -408,7 +416,7 @@ export async function buildCampaignMonthlyReport(
 
   // One query per table across both months, then bucket in memory —
   // cheaper on the Worker CPU budget than 4 round trips per company.
-  const [compliance, posts, schedules] = await Promise.all([
+  const [compliance, collectedPosts, schedules] = await Promise.all([
     db.dailyCompliance.findMany({
       where: {
         clientId: { in: ids },
@@ -428,6 +436,7 @@ export async function buildCampaignMonthlyReport(
         clientId: true,
         publishedDateLocal: true,
         platform: true,
+        externalPostId: true,
         postUrl: true,
         postTextSnippet: true,
         likeCount: true,
@@ -440,6 +449,27 @@ export async function buildCampaignMonthlyReport(
       select: { clientId: true, mode: true, weekdaysJson: true, customTargetCount: true },
     }),
   ]);
+
+  // Publish-only rule: from 2026-12-01 only posts published through Publish are ours.
+  type PostRow = (typeof collectedPosts)[number];
+  const split = await splitByClient<PostRow>(
+    clients,
+    collectedPosts,
+    { first: `${prev}-01`, last: `${month}-${String(daysInMonth(month)).padStart(2, "0")}` },
+    (d, date, clientId) => ({
+      clientId,
+      publishedDateLocal: date,
+      platform: d.platform as PostRow["platform"],
+      externalPostId: d.externalPostId ?? "",
+      postUrl: d.postUrl,
+      postTextSnippet: null,
+      likeCount: 0,
+      commentCount: 0,
+      shareCount: 0,
+    }),
+  );
+  const posts = split.ours;
+  const companyOnly = split.company;
 
   const tokens = await ensureTokens(["all", ...ids]);
 
@@ -483,6 +513,7 @@ export async function buildCampaignMonthlyReport(
       daysMissed: Math.max(0, cur.objectiveDays - cur.daysMet),
       attainmentPct,
       totalEngagement: cur.totalEngagement,
+      companyPosts: companyOnly.filter((r) => r.clientId === c.id && r.publishedDateLocal.startsWith(`${month}-`)).length,
       engagementBreakdown: { likes: cur.likes, comments: cur.comments, shares: cur.shares },
       basis: cur.basis,
       platforms: cur.platforms,
@@ -522,6 +553,7 @@ export async function buildCampaignMonthlyReport(
     totals: {
       companies: companies.length,
       postsPublished: companies.reduce((s, c) => s + c.postsPublished, 0),
+      companyPosts: companies.reduce((s, c) => s + c.companyPosts, 0),
       objectiveDays: totObjective,
       daysMet: totMet,
       daysMissed: companies.reduce((s, c) => s + c.daysMissed, 0),

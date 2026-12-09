@@ -25,6 +25,7 @@
  * fallback can all fire without double-sending.
  */
 
+import { splitByClient } from "@/lib/publish-only";
 import prisma from "@/lib/db";
 import { ClientStatus, ClientType, ComplianceStatus, PostingMode } from "@prisma/client";
 import { siteUrl } from "@/lib/site";
@@ -160,7 +161,7 @@ export async function buildPostingAlert(
 
   const clients = await prisma.client.findMany({
     where: { clientType: ClientType.CAMPAIGN, status: { not: ClientStatus.ARCHIVED } },
-    select: { id: true, name: true, slug: true },
+    select: { id: true, name: true, slug: true, clientType: true },
     orderBy: { name: "asc" },
   });
   const ids = clients.map((c) => c.id);
@@ -179,20 +180,28 @@ export async function buildPostingAlert(
   };
   if (ids.length === 0) return empty;
 
-  const [compliance, posts, schedules] = await Promise.all([
+  const [compliance, collectedPosts, schedules] = await Promise.all([
     prisma.dailyCompliance.findMany({
       where: { clientId: { in: ids }, dateLocal: { gte: from, lte: effectiveTo } },
       select: { clientId: true, dateLocal: true, expectedFlag: true, status: true },
     }),
     prisma.socialPost.findMany({
       where: { clientId: { in: ids }, publishedDateLocal: { gte: from, lte: effectiveTo } },
-      select: { clientId: true, publishedDateLocal: true },
+      select: { clientId: true, publishedDateLocal: true, platform: true, externalPostId: true, postUrl: true },
     }),
     prisma.postingSchedule.findMany({
       where: { clientId: { in: ids } },
       select: { clientId: true, mode: true, weekdaysJson: true, customTargetCount: true },
     }),
   ]);
+
+  // Publish-only rule (from 2026-12-01): the derived fallback counts Publish posts only.
+  type PostRow = (typeof collectedPosts)[number];
+  const posts = (
+    await splitByClient<PostRow>(clients, collectedPosts, { first: from, last: effectiveTo }, (d, date, clientId) => ({
+      clientId, publishedDateLocal: date, platform: d.platform as PostRow["platform"], externalPostId: d.externalPostId ?? "", postUrl: d.postUrl,
+    }))
+  ).ours;
 
   const window = datesBetween(from, effectiveTo);
 
