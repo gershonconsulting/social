@@ -148,7 +148,10 @@ export function stallReason(
   }
   const err = ownStale.find((c) => c.lastError)?.lastError;
   if (err) return `collector runs but reads fail: ${err.slice(0, 90)}`;
-  return `collector runs but skips ${ownStale.length} companies`;
+  // v4.95.2: a browser that polls the queue but never sends posts (typically: not signed in
+  // to LinkedIn, so the run stops at "all cookie captures failed" before any upload).
+  const who = lastAgent ? ` (${lastAgent.label || "browser"}${lastAgent.version ? `, extension ${lastAgent.version}` : ""})` : "";
+  return `collector online${who} but sent nothing for ${ownStale.length} companies — check LinkedIn is signed in on that browser`;
 }
 
 export function judgeUnit(

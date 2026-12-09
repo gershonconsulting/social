@@ -1,6 +1,13 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
+
+## v4.95.2 — Stall alerts go to report@, clearer "skips" reason (2026-12-09)
+- Olivier: the Altavia "Data collection stopped" alert went to tools@ instead of report@.
+- Cause: v4.95.0 hard-coded tools@gershonconsulting.com as the alert default (only email in the app sent there; nobody asked for it). All 6 stall alerts of Dec 8–9 (Altavia, VALOS, MAbSilico, Enzymicals, Urban Factory, Amphasys) went to tools@.
+- ✅ Default recipient now report@gershonconsulting.com (env COLLECTION_STALL_TO still overrides, internal only). Workflow comment still says tools@ (workflow files cannot be pushed from a session).
+- ✅ Reason "collector runs but skips N companies" now names the browser + extension version and says to check the LinkedIn sign-in there (extension stops at "all cookie captures failed" before uploading anything, so no error reaches the server).
+- Altavia (workspace "Alexandre Rouleau", 4 own companies: Altavia, HH Global, Advantage Solutions, Mars United Commerce, none mirrored): read once 2026-12-07 17:40 UTC, then nothing although an extension bound to that workspace keeps checking in. ❌ Needs a look at that browser (LinkedIn signed in?) or mirror the 4 companies from Gershon's sources.
 
 ## v4.95.1 — Daily Sync no longer times out (HTTP 524) (2026-12-08)
 - Cause: after the 401 fix, /api/cron/daily-sync ran legacy fetch + compliance recompute for ~294 clients in ONE request and hit Cloudflare's 100 s limit.

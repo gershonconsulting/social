@@ -3,7 +3,7 @@
  * Pure rules: ./collection-stall-core.ts. Route: /api/cron/collection-stall.
  *
  * Sends ONE internal email per stalled client per New York day to
- * tools@gershonconsulting.com (env COLLECTION_STALL_TO overrides; internal
+ * report@gershonconsulting.com (env COLLECTION_STALL_TO overrides; internal
  * addresses only — a non-gershonconsulting.com address is dropped).
  * Never emails a client. Weekend days (New York) send nothing.
  */
@@ -33,7 +33,8 @@ import {
 
 export const MIRROR_SYNC_KEY = "mirror_sync_last";
 const SENT_KEY = "collection_stall_alerts";
-const DEFAULT_TO = "tools@gershonconsulting.com";
+// v4.95.2: report@ like every other internal report (was tools@ by mistake).
+const DEFAULT_TO = "report@gershonconsulting.com";
 const COLLECTED: Platform[] = [Platform.LINKEDIN, Platform.TWITTER];
 const STUCK_QUEUED_MS = 2 * 3_600_000;
 
@@ -211,7 +212,7 @@ export function stallEmailHtml(v: StallVerdict, hours: number): string {
 <b>Workspace:</b> ${esc(v.workspace)} · ${v.staleCompanies.length} of ${v.totalCompanies} companies not read</p>
 <table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3"><th style="padding:4px 8px;text-align:left">Company</th><th style="padding:4px 8px;text-align:left">Last read</th><th style="padding:4px 8px;text-align:left">Last error</th></tr>${rows}</table>
 <p><a href="${siteUrl()}/collected">Open Collected in Social</a> · <a href="${siteUrl()}/extension">Collector page</a></p>
-<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.95.0</p></div>`;
+<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.95.2</p></div>`;
 }
 
 async function readSent(): Promise<Record<string, string>> {
