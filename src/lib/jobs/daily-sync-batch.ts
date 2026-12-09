@@ -81,3 +81,16 @@ export function sanitizeError(e: unknown): string {
   m = m.replace(/[A-Za-z0-9_\-.]{32,}/g, "***");
   return m.length > 200 ? m.slice(0, 197) + "..." : m || "unknown error";
 }
+
+export type FailureKind = "skipped" | "rate_limited" | "failed";
+
+/**
+ * v4.95.3: what a legacy-fetch error text means. "skipped" = nothing to do (the
+ * workspace has no X session, so X is deliberately not fetched); "rate_limited"
+ * = X answered 429, nothing wrong with the account; "failed" = needs a look.
+ */
+export function classifyFailure(platform: string, error: string): FailureKind {
+  if (platform === "TWITTER" && /^Skipped — no working X/.test(error)) return "skipped";
+  if (platform === "TWITTER" && /rate limit|\(429\)/i.test(error)) return "rate_limited";
+  return "failed";
+}

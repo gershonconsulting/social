@@ -1,6 +1,15 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
+
+## v4.95.2 / v4.95.3 — Daily Sync: which clients "fail" and why (2026-12-09)
+- Olivier: which clients fail in the Daily Sync legacy batches, and why.
+- ✅ v4.95.2 (PR #78, live build 541, commit cf48f95): legacy batches now return and the workflow prints `{client, platform, error}` per failure (errors sanitized: tokens masked, 200 chars). Run 48391765834 (manual, SUCCESS) gave the evidence: 45 failures, ALL on X/Twitter, none on LinkedIn.
+  - 26 client records: "Skipped — no working X / Twitter credentials in Settings" (the workspace has no X session; X is deliberately not fetched). Not a failure.
+  - 17 client records: X answered 429 "Rate limit exceeded" (10x Genomics, Accenture, BCG, Beckman Coulter Life Sciences, ImplementaSur, Leica Microsystems, McKinsey, PROMETRIKA, Quanterix, Quanticate, Sartorius, Phastar, Veramed, Bain, Bruker Spatial Biology, Cytel, Deloitte). Server-side X fetch is only a backup to the Chrome collector.
+  - 3 real: X handle cannot be resolved: ChemoMetec (@ChemoMetec), MabDesign (@MabDesign_fr), Earth Angel (@earthangelnyc).
+- ✅ v4.95.3: skipped and rate-limited are listed but no longer counted as failures (`classifyFailure`); X adapter retries once after 2 s on 429 and reports it as RATE_LIMITED. Response has `skipped` / `rateLimited` counts. No schema change, no data touched.
+- ❌ Human: correct or remove the X handle of ChemoMetec, MabDesign and Earth Angel (Social > Companies > the company > X / Twitter handle or account URL). Not done here.
 
 ## v4.95.1 — Daily Sync no longer times out (HTTP 524) (2026-12-08)
 - Cause: after the 401 fix, /api/cron/daily-sync ran legacy fetch + compliance recompute for ~294 clients in ONE request and hit Cloudflare's 100 s limit.

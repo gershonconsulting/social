@@ -12,7 +12,7 @@ import { AdapterConfig } from "@/types";
 import { Platform, SyncJobType, SyncStatus, ConnectionStatus } from "@prisma/client";
 import { subDays, startOfDay, endOfDay } from "date-fns";
 import { toZonedTime, formatInTimeZone } from "date-fns-tz";
-import { sanitizeError } from "@/lib/jobs/daily-sync-batch";
+import { sanitizeError, classifyFailure, type FailureKind } from "@/lib/jobs/daily-sync-batch";
 
 export interface SyncOptions {
   clientId?: string;
@@ -317,16 +317,17 @@ export interface DailySyncFailure {
   client: string;
   platform: string;
   error: string;
+  kind: FailureKind;
 }
 
 export async function runDailySyncForClient(
   clientId: string,
-): Promise<{ failed: number; failures: DailySyncFailure[] }> {
+): Promise<{ failed: number; skipped: number; rateLimited: number; failures: DailySyncFailure[] }> {
   const client = await prisma.client.findUnique({
     where: { id: clientId },
     include: { platformConnections: { where: { isEnabled: true } } },
   });
-  if (!client) return { failed: 0, failures: [] };
+  if (!client) return { failed: 0, skipped: 0, rateLimited: 0, failures: [] };
   const since = startOfDay(subDays(new Date(), 2));
   const until = endOfDay(new Date());
   const failures: DailySyncFailure[] = [];
@@ -334,16 +335,18 @@ export async function runDailySyncForClient(
     try {
       const result = await syncPlatformConnection(conn.id, since, until, null);
       if (!result.success) {
-        failures.push({ client: client.name, platform: conn.platform, error: sanitizeError(result.error) });
+        const error = sanitizeError(result.error);
+        failures.push({ client: client.name, platform: conn.platform, error, kind: classifyFailure(conn.platform, error) });
       }
     } catch (e) {
-      failures.push({ client: client.name, platform: conn.platform, error: sanitizeError(e) });
+      failures.push({ client: client.name, platform: conn.platform, error: sanitizeError(e), kind: "failed" });
     }
   }
   await syncFollowerSnapshots(client.id).catch((e) => {
-    failures.push({ client: client.name, platform: "followers", error: sanitizeError(e) });
+    failures.push({ client: client.name, platform: "followers", error: sanitizeError(e), kind: "failed" });
   });
-  return { failed: failures.length, failures };
+  const count = (k: FailureKind) => failures.filter((f) => f.kind === k).length;
+  return { failed: count("failed"), skipped: count("skipped"), rateLimited: count("rate_limited"), failures };
 }
 
 /**
