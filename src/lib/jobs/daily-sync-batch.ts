@@ -68,3 +68,16 @@ export async function runBatch(
   }
   return { processed, failed, next: more ? last : null };
 }
+
+/**
+ * Error text safe to print in a public CI log: one line, at most 200 chars,
+ * with bearer tokens, key=value secrets and long token-like strings masked.
+ */
+export function sanitizeError(e: unknown): string {
+  let m = e instanceof Error ? e.message : typeof e === "string" ? e : e == null ? "unknown error" : String(e);
+  m = m.replace(/\s+/g, " ").trim();
+  m = m.replace(/Bearer\s+[A-Za-z0-9._~+\/=-]+/gi, "Bearer ***");
+  m = m.replace(/((?:access_token|refresh_token|token|api[_-]?key|apikey|secret|password|authorization|cookie|li_at|auth_token)["']?\s*[:=]\s*["']?)[^"'\s,&;}]+/gi, "$1***");
+  m = m.replace(/[A-Za-z0-9_\-.]{32,}/g, "***");
+  return m.length > 200 ? m.slice(0, 197) + "..." : m || "unknown error";
+}
