@@ -9,6 +9,7 @@ Last updated: 2026-12-09
   - 17 client records: X answered 429 "Rate limit exceeded" (10x Genomics, Accenture, BCG, Beckman Coulter Life Sciences, ImplementaSur, Leica Microsystems, McKinsey, PROMETRIKA, Quanterix, Quanticate, Sartorius, Phastar, Veramed, Bain, Bruker Spatial Biology, Cytel, Deloitte). Server-side X fetch is only a backup to the Chrome collector.
   - 3 real: X handle cannot be resolved: ChemoMetec (@ChemoMetec), MabDesign (@MabDesign_fr), Earth Angel (@earthangelnyc).
 - ✅ v4.95.3: skipped and rate-limited are listed but no longer counted as failures (`classifyFailure`); X adapter retries once after 2 s on 429 and reports it as RATE_LIMITED. Response has `skipped` / `rateLimited` counts. No schema change, no data touched.
+- ✅ Live (build 542, commit c99950f). Run 48393830008 (SUCCESS): failures 45 -> 3 (the 3 handles below); 25 skipped; 47 rate-limited (X 429 got heavier on the second run, retry-once does not clear it; it is the server-side backup path, the Chrome collector is the real one; run takes ~12 min instead of ~6).
 - ❌ Human: correct or remove the X handle of ChemoMetec, MabDesign and Earth Angel (Social > Companies > the company > X / Twitter handle or account URL). Not done here.
 
 ## v4.95.1 — Daily Sync no longer times out (HTTP 524) (2026-12-08)
