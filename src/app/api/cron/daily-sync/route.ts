@@ -83,19 +83,25 @@ export async function GET(req: NextRequest) {
     try {
       const { more, ids } = await page();
       // v4.95.2: name the failing clients (client, platform, sanitized error).
+      // v4.95.3: "skipped" (no X session in that workspace) and "rate_limited" (X 429)
+      // are listed but are not failures.
       const failures: DailySyncFailure[] = [];
+      let skipped = 0;
+      let rateLimited = 0;
       const r = await runBatch(ids, more, async (id) => {
         const x = await runDailySyncForClient(id);
-        if (x.failed > 0) {
-          failures.push(...x.failures);
-          throw new Error("sync failed");
-        }
+        failures.push(...x.failures);
+        skipped += x.skipped;
+        rateLimited += x.rateLimited;
+        if (x.failed > 0) throw new Error("sync failed");
       });
       return NextResponse.json({
         success: true,
         stage,
         processed: r.processed,
         failed: r.failed,
+        skipped,
+        rateLimited,
         failures,
         next: r.next ? { stage: "legacy", cursor: r.next } : { stage: "compliance", cursor: null },
         timestamp,

@@ -143,7 +143,7 @@ function harvestTweets(node: unknown, out: TweetEntry[] = []): TweetEntry[] {
   return out;
 }
 
-async function fetchUserTweets(userId: string, session: SessionCookies, retried = false): Promise<{ tweets: TweetEntry[]; status: number; bodyHead?: string }> {
+async function fetchUserTweets(userId: string, session: SessionCookies, retried = false, rateRetried = false): Promise<{ tweets: TweetEntry[]; status: number; bodyHead?: string }> {
   const variables = JSON.stringify({
     userId,
     count: 40,
@@ -161,6 +161,11 @@ async function fetchUserTweets(userId: string, session: SessionCookies, retried 
   if (r.status === 404 && !retried) {
     await refreshQueryHashes();
     return fetchUserTweets(userId, session, true);
+  }
+  if (r.status === 429 && !rateRetried) {
+    // v4.95.3: one short retry on rate limit before giving up.
+    await new Promise((res) => setTimeout(res, 2000));
+    return fetchUserTweets(userId, session, retried, true);
   }
   if (!r.ok) {
     const bodyHead = (await r.text().catch(() => "")).slice(0, 200);
@@ -214,15 +219,17 @@ export class TwitterAdapter implements PlatformAdapter {
       const reason =
         status === 401
           ? "X / Twitter rejected the session cookies (401). Re-paste auth_token + ct0 from your browser."
+          : status === 429
+            ? `X / Twitter rate limit (429) for @${handle}. Will retry on next sync.`
           : status === 403
             ? "X / Twitter blocked the request (403). Account may be locked or suspended."
             : status >= 500
               ? `X / Twitter server error (${status}). Will retry on next sync.`
               : `Twitter returned no tweets for @${handle} in this window.`;
       return buildUnavailableResult(
-        status === 401 ? "EXPIRED_SESSION" : status >= 500 ? "UPSTREAM_ERROR" : "EMPTY_TIMELINE",
+        status === 401 ? "EXPIRED_SESSION" : status === 429 ? "RATE_LIMITED" : status >= 500 ? "UPSTREAM_ERROR" : "EMPTY_TIMELINE",
         reason + (bodyHead ? ` · ${bodyHead}` : ""),
-        status >= 500
+        status >= 500 || status === 429
       );
     }
 

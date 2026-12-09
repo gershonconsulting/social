@@ -1,7 +1,7 @@
 // v4.95.1 — daily-sync batches. Run: tsx tests/daily-sync-batch.test.mts
 import assert from "node:assert/strict";
 import * as B from "../src/lib/jobs/daily-sync-batch.ts";
-const { parseDailySyncParams, runBatch, sanitizeError, MAX_LIMIT, DEFAULT_LIMIT } = ((B as any).default ?? B) as typeof B;
+const { parseDailySyncParams, runBatch, sanitizeError, classifyFailure, MAX_LIMIT, DEFAULT_LIMIT } = ((B as any).default ?? B) as typeof B;
 
 let n = 0;
 async function t(name: string, fn: () => Promise<void> | void) {
@@ -56,5 +56,12 @@ await t("sanitizeError masks tokens and caps length", () => {
   assert.ok(e.length <= 200);
   assert.equal(sanitizeError("No adapter for FACEBOOK"), "No adapter for FACEBOOK");
   assert.equal(sanitizeError(null), "unknown error");
+});
+await t("classifyFailure: skipped X, rate limit, real failures", () => {
+  assert.equal(classifyFailure("TWITTER", "Skipped — no working X / Twitter credentials in Settings"), "skipped");
+  assert.equal(classifyFailure("TWITTER", "X / Twitter rate limit (429) for @a. Will retry on next sync."), "rate_limited");
+  assert.equal(classifyFailure("TWITTER", "Twitter returned no tweets for @a in this window. · Rate limit exceeded"), "rate_limited");
+  assert.equal(classifyFailure("TWITTER", "Could not resolve user_id for @a. Token may be invalid"), "failed");
+  assert.equal(classifyFailure("FACEBOOK", "No adapter for FACEBOOK"), "failed");
 });
 console.log(`${n} passed`);
