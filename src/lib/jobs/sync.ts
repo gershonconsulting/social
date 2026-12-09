@@ -12,6 +12,7 @@ import { AdapterConfig } from "@/types";
 import { Platform, SyncJobType, SyncStatus, ConnectionStatus } from "@prisma/client";
 import { subDays, startOfDay, endOfDay } from "date-fns";
 import { toZonedTime, formatInTimeZone } from "date-fns-tz";
+import { sanitizeError } from "@/lib/jobs/daily-sync-batch";
 
 export interface SyncOptions {
   clientId?: string;
@@ -312,21 +313,37 @@ export async function runDailySync(triggeredById: string | null = null): Promise
  * stage so no request runs near Cloudflare's 100 s limit). Same work per client
  * as runDailySync; throws only on setup errors, sync failures are returned.
  */
-export async function runDailySyncForClient(clientId: string): Promise<{ failed: number }> {
+export interface DailySyncFailure {
+  client: string;
+  platform: string;
+  error: string;
+}
+
+export async function runDailySyncForClient(
+  clientId: string,
+): Promise<{ failed: number; failures: DailySyncFailure[] }> {
   const client = await prisma.client.findUnique({
     where: { id: clientId },
     include: { platformConnections: { where: { isEnabled: true } } },
   });
-  if (!client) return { failed: 0 };
+  if (!client) return { failed: 0, failures: [] };
   const since = startOfDay(subDays(new Date(), 2));
   const until = endOfDay(new Date());
-  let failed = 0;
+  const failures: DailySyncFailure[] = [];
   for (const conn of client.platformConnections) {
-    const result = await syncPlatformConnection(conn.id, since, until, null);
-    if (!result.success) failed++;
+    try {
+      const result = await syncPlatformConnection(conn.id, since, until, null);
+      if (!result.success) {
+        failures.push({ client: client.name, platform: conn.platform, error: sanitizeError(result.error) });
+      }
+    } catch (e) {
+      failures.push({ client: client.name, platform: conn.platform, error: sanitizeError(e) });
+    }
   }
-  await syncFollowerSnapshots(client.id).catch(() => { failed++; });
-  return { failed };
+  await syncFollowerSnapshots(client.id).catch((e) => {
+    failures.push({ client: client.name, platform: "followers", error: sanitizeError(e) });
+  });
+  return { failed: failures.length, failures };
 }
 
 /**

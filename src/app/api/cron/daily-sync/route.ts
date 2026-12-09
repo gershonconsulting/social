@@ -26,7 +26,7 @@ export const runtime = 'edge';
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { runDailySyncForClient } from "@/lib/jobs/sync";
+import { runDailySyncForClient, type DailySyncFailure } from "@/lib/jobs/sync";
 import prisma from "@/lib/db";
 import { recomputeClientCompliance } from "@/lib/compliance/engine";
 import { ClientStatus } from "@prisma/client";
@@ -82,15 +82,21 @@ export async function GET(req: NextRequest) {
     // Legacy server-side post fetch + follower snapshots (non-LinkedIn/X platforms).
     try {
       const { more, ids } = await page();
+      // v4.95.2: name the failing clients (client, platform, sanitized error).
+      const failures: DailySyncFailure[] = [];
       const r = await runBatch(ids, more, async (id) => {
         const x = await runDailySyncForClient(id);
-        if (x.failed > 0) throw new Error("sync failed");
+        if (x.failed > 0) {
+          failures.push(...x.failures);
+          throw new Error("sync failed");
+        }
       });
       return NextResponse.json({
         success: true,
         stage,
         processed: r.processed,
         failed: r.failed,
+        failures,
         next: r.next ? { stage: "legacy", cursor: r.next } : { stage: "compliance", cursor: null },
         timestamp,
       });

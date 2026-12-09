@@ -1,7 +1,7 @@
 // v4.95.1 — daily-sync batches. Run: tsx tests/daily-sync-batch.test.mts
 import assert from "node:assert/strict";
 import * as B from "../src/lib/jobs/daily-sync-batch.ts";
-const { parseDailySyncParams, runBatch, MAX_LIMIT, DEFAULT_LIMIT } = ((B as any).default ?? B) as typeof B;
+const { parseDailySyncParams, runBatch, sanitizeError, MAX_LIMIT, DEFAULT_LIMIT } = ((B as any).default ?? B) as typeof B;
 
 let n = 0;
 async function t(name: string, fn: () => Promise<void> | void) {
@@ -48,5 +48,13 @@ await t("time budget stops early and resumes after the last done id", async () =
 await t("always makes progress even if budget is 0", async () => {
   const r = await runBatch(["a", "b"], false, async () => {}, { budgetMs: 0, now: () => 0 });
   assert.ok(r.processed >= 1 && r.next === "a");
+});
+
+await t("sanitizeError masks tokens and caps length", () => {
+  const e = sanitizeError(new Error("401 Bearer abc.def-123 failed access_token=SECRETVALUE x\nline2 " + "z".repeat(300)));
+  assert.ok(!e.includes("abc.def-123") && !e.includes("SECRETVALUE") && !e.includes("\n"));
+  assert.ok(e.length <= 200);
+  assert.equal(sanitizeError("No adapter for FACEBOOK"), "No adapter for FACEBOOK");
+  assert.equal(sanitizeError(null), "unknown error");
 });
 console.log(`${n} passed`);
