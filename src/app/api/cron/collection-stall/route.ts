@@ -5,7 +5,7 @@ export const runtime = "edge";
  * GET  /api/cron/collection-stall   → preview: every client unit and why it is stalled. NEVER sends.
  * POST /api/cron/collection-stall   → 1) runs mirror-sync if it has not run for 6 h (client workspaces
  *                                        only get posts through it), 2) sends ONE internal email per
- *                                        stalled client per New York day to tools@gershonconsulting.com.
+ *                                        stalled client per New York day to report@gershonconsulting.com.
  * Both: Authorization: Bearer <CRON_SECRET>. Called hourly by .github/workflows/collection-stall.yml.
  * Rules: src/lib/alerts/collection-stall-core.ts.
  */
