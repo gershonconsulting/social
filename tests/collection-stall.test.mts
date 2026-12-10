@@ -82,6 +82,28 @@ t("own page stale while competitors fresh -> stalled on own page, reason = read 
   assert.match(v.reason, /reads fail: no tweet cards found/);
 });
 
+t("X 429 from the server backup is not blamed: PuenteLatin -> collector skipped X", () => {
+  const fresh = iso("2026-12-08T15:00:00Z");
+  const err = "X / Twitter rate limit (429) for @PuenteLatin. Will retry on next sync. · Rate limit exceeded";
+  const v = judgeUnit(
+    unit([co({ name: "PuenteLatin", clientType: "INTERNAL", lastReadAt: iso("2026-12-04T18:28:00Z"), lastError: err })], { heartbeatLastAt: fresh }),
+    { now, hours: 24, mirrorSyncAt: fresh, gershonLastReadAt: fresh },
+  );
+  assert.equal(v.stalled, true);
+  assert.doesNotMatch(v.reason, /reads fail/);
+  assert.match(v.reason, /collector skipped the X page: check X sign-in/);
+});
+
+t("X 429 + last background run said 'Not signed in to TWITTER' -> says so", () => {
+  const fresh = iso("2026-12-08T15:00:00Z");
+  const err = "X / Twitter rate limit (429) for @AmericanAbroadN. Will retry on next sync.";
+  const v = judgeUnit(
+    unit([co({ name: "AmericanAbroad", clientType: "INTERNAL", lastReadAt: iso("2026-12-04T18:28:00Z"), lastError: err })], { heartbeatLastAt: fresh, lastJobErrors: ["Not signed in to TWITTER"] }),
+    { now, hours: 24, mirrorSyncAt: fresh, gershonLastReadAt: fresh },
+  );
+  assert.match(v.reason, /^collector browser not signed in to X/);
+});
+
 t("stuck queued job is reported first", () => {
   const v = judgeUnit(unit([co({ name: "Altavia", clientType: "INTERNAL" })], { heartbeatLastAt: iso("2026-12-08T17:00:00Z"), stuckJob: { requestedAt: iso("2026-12-08T01:00:00Z"), status: "queued" } }), { now, hours: 24, mirrorSyncAt: null, gershonLastReadAt: null });
   assert.match(v.reason, /collection job stuck \(queued since 2026-12-08 01:00 UTC\)/);

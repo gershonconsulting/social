@@ -34,6 +34,28 @@ let CURRENT_USER_BY_SCREEN_NAME = "IGgvgiOx4QZndDHuD3x9TQ";
 let CURRENT_USER_TWEETS = "pQHADmT91zIY83UbK0x4Lw";
 
 const FEATURES_USER = {};
+
+/**
+ * v4.96.3: one X account (the workspace's session) serves every company, and X
+ * allows only ~50 UserTweets calls per 15 min per account. Daily Sync used to keep
+ * calling X for every remaining company after the first 429 (plus a retry each),
+ * ~100 calls answered 429 in a row on the same account. Once X says 429 we stop
+ * calling it until its reset time (x-rate-limit-reset, else 15 min) — best-effort,
+ * per worker instance.
+ */
+let xBlockedUntil = 0;
+export function xRateLimitedUntil(): number {
+  return xBlockedUntil;
+}
+export function noteXRateLimit(resetHeader: string | null, now = Date.now()): number {
+  const reset = Number(resetHeader);
+  const until = Number.isFinite(reset) && reset * 1000 > now && reset * 1000 - now < 60 * 60_000 ? reset * 1000 : now + 15 * 60_000;
+  if (until > xBlockedUntil) xBlockedUntil = until;
+  return xBlockedUntil;
+}
+export function resetXRateLimitForTests(): void {
+  xBlockedUntil = 0;
+}
 const FEATURES_TWEETS = {};
 
 interface SessionCookies {
@@ -109,6 +131,7 @@ async function lookupUserId(handle: string, session: SessionCookies, retried = f
     await refreshQueryHashes();
     return lookupUserId(handle, session, true);
   }
+  if (r.status === 429) noteXRateLimit(r.headers.get("x-rate-limit-reset"));
   if (!r.ok) return null;
   const j = (await r.json()) as { data?: { user?: { result?: { rest_id?: string } } } };
   return j.data?.user?.result?.rest_id ?? null;
@@ -143,7 +166,7 @@ function harvestTweets(node: unknown, out: TweetEntry[] = []): TweetEntry[] {
   return out;
 }
 
-async function fetchUserTweets(userId: string, session: SessionCookies, retried = false, rateRetried = false): Promise<{ tweets: TweetEntry[]; status: number; bodyHead?: string }> {
+async function fetchUserTweets(userId: string, session: SessionCookies, retried = false): Promise<{ tweets: TweetEntry[]; status: number; bodyHead?: string }> {
   const variables = JSON.stringify({
     userId,
     count: 40,
@@ -162,10 +185,9 @@ async function fetchUserTweets(userId: string, session: SessionCookies, retried 
     await refreshQueryHashes();
     return fetchUserTweets(userId, session, true);
   }
-  if (r.status === 429 && !rateRetried) {
-    // v4.95.3: one short retry on rate limit before giving up.
-    await new Promise((res) => setTimeout(res, 2000));
-    return fetchUserTweets(userId, session, retried, true);
+  if (r.status === 429) {
+    // v4.96.3: no retry (the v4.95.3 2-s retry only doubled the 429s); stop calling X until reset.
+    noteXRateLimit(r.headers.get("x-rate-limit-reset"));
   }
   if (!r.ok) {
     const bodyHead = (await r.text().catch(() => "")).slice(0, 200);
@@ -199,6 +221,15 @@ export class TwitterAdapter implements PlatformAdapter {
         "NO_SESSION",
         "No X account connected for this workspace. Connect it in Settings → Your X account.",
         false
+      );
+    }
+
+    if (xBlockedUntil > Date.now()) {
+      const at = new Date(xBlockedUntil).toISOString().slice(11, 16);
+      return buildUnavailableResult(
+        "RATE_LIMITED",
+        `X / Twitter rate limit (429) for @${handle}. Will retry on next sync. · not called: X limit resets ${at} UTC`,
+        true
       );
     }
 
