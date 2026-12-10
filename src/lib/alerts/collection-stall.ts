@@ -90,7 +90,7 @@ export async function buildUnits(): Promise<{ units: StallUnit[]; gershonLastRea
 
   const reads = await prisma.syncJob.groupBy({
     by: ["clientId"],
-    where: { jobType: SyncJobType.POST_SYNC, clientId: { not: null }, status: { not: SyncStatus.FAILED } },
+    where: { jobType: SyncJobType.POST_SYNC, clientId: { not: null }, status: { not: SyncStatus.FAILED }, itemsProcessed: { gt: 0 } },
     _max: { startedAt: true },
   });
   const lastRead = new Map(reads.map((r) => [r.clientId as string, r._max.startedAt ? r._max.startedAt.toISOString() : null]));
@@ -99,7 +99,7 @@ export async function buildUnits(): Promise<{ units: StallUnit[]; gershonLastRea
   let gershonLastReadAt: string | null = null;
   if (primary) {
     const g = await prisma.syncJob.findFirst({
-      where: { jobType: SyncJobType.POST_SYNC, status: { not: SyncStatus.FAILED }, organizationId: primary.id },
+      where: { jobType: SyncJobType.POST_SYNC, status: { not: SyncStatus.FAILED }, itemsProcessed: { gt: 0 }, organizationId: primary.id },
       orderBy: { startedAt: "desc" },
       select: { startedAt: true },
     });
@@ -212,7 +212,7 @@ export function stallEmailHtml(v: StallVerdict, hours: number): string {
 <b>Workspace:</b> ${esc(v.workspace)} · ${v.staleCompanies.length} of ${v.totalCompanies} companies not read</p>
 <table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3"><th style="padding:4px 8px;text-align:left">Company</th><th style="padding:4px 8px;text-align:left">Last read</th><th style="padding:4px 8px;text-align:left">Last error</th></tr>${rows}</table>
 <p><a href="${siteUrl()}/collected">Open Collected in Social</a> · <a href="${siteUrl()}/extension">Collector page</a></p>
-<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.96.1</p></div>`;
+<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.96.2</p></div>`;
 }
 
 async function readSent(): Promise<Record<string, string>> {

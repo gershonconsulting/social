@@ -1,5 +1,6 @@
 // v4.95.0 — per-client collection-stall alert rules. Run: tsx tests/collection-stall.test.mts
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as C from "../src/lib/alerts/collection-stall-core.ts";
 import * as G from "../src/lib/email/ga-subject.ts";
 import type { StallUnit, StallCompany } from "../src/lib/alerts/collection-stall-core.ts";
@@ -99,3 +100,22 @@ t("once per client per day", () => {
 });
 
 console.log(`${n} collection-stall tests passed`);
+
+// v4.96.2 — a collector run that loaded the page but saw 0 posts is NOT a read.
+// Amphasys 12-08: 12 of 12 companies "no posts found on the page", yet each run
+// counted as a successful read, so the 14-day silence never looked like a stall.
+t("empty read (0 posts seen) does not count as a read", () => {
+  const { isRealRead } = ((C as any).default ?? C) as typeof C;
+  assert.equal(isRealRead({ status: "COMPLETED", itemsProcessed: 0 }), false);
+  assert.equal(isRealRead({ status: "PARTIAL", itemsProcessed: 0 }), false);
+  assert.equal(isRealRead({ status: "COMPLETED", itemsProcessed: 7 }), true);
+  assert.equal(isRealRead({ status: "PARTIAL", itemsProcessed: 3 }), true);
+  assert.equal(isRealRead({ status: "FAILED", itemsProcessed: 5 }), false);
+});
+
+t("stall loader only counts runs that saw posts", () => {
+  const src = readFileSync(new URL("../src/lib/alerts/collection-stall.ts", import.meta.url), "utf8");
+  const reads = src.match(/status: \{ not: SyncStatus\.FAILED \}[^}]*\}/g) || [];
+  assert.equal(reads.length, 2, "both read queries found");
+  for (const q of reads) assert.match(q + "}", /itemsProcessed: \{ gt: 0 \}/);
+});

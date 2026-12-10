@@ -1,6 +1,10 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
+
+## v4.96.2 — Empty reads no longer count as collection (2026-12-10)
+- ✅ The "Data collection stopped" alert only counts a run as a read when the collector saw at least one post (`itemsProcessed > 0`). Amphasys 12-08: 12/12 companies "no posts found on the page" still counted as reads, so two weeks of nothing never looked like a stall. Rule: `isRealRead` in collection-stall-core.ts; both DB queries in collection-stall.ts apply it. Tests: collection-stall (+2), full npm test, tsc clean.
+- ❌ Expect more stall alerts at first (clients whose pages load empty). Root cause for Amphasys/PhiTech is on the client browser (LinkedIn pages show no posts): check LinkedIn sign-in and keep the collection tab open.
 
 ## v4.96.0 — Attainment, compliance and monthly campaign figures use Publish-only (2026-12-09)
 - Olivier 2026-12-09 ("Attainment too"): from 2026-12-01 only posts published through Publish count as our work; posts the company made itself are not our job. Months before Dec 2026 keep the old rule.
