@@ -125,11 +125,14 @@ export async function buildUnits(): Promise<{ units: StallUnit[]; gershonLastRea
     const now = Date.now();
     let agents: StallUnit["collector"]["agents"] = [];
     let stuckJob: StallUnit["collector"]["stuckJob"] = null;
+    let lastJobErrors: string[] = [];
     try {
       const q = await queueStatus(orgId);
       agents = q.agents.map((a) => ({ label: a.label, version: a.version, lastSeenAt: a.lastSeenAt }));
       const j = q.jobs.find((x) => x.status === "queued" && now - Date.parse(x.requestedAt) > STUCK_QUEUED_MS);
       if (j) stuckJob = { requestedAt: j.requestedAt, status: j.status, claimedAt: j.claimedAt };
+      // q.jobs is newest first.
+      lastJobErrors = q.jobs.find((x) => x.status === "done" || x.status === "failed")?.result?.errors ?? [];
     } catch {
       /* no queue yet */
     }
@@ -140,7 +143,7 @@ export async function buildUnits(): Promise<{ units: StallUnit[]; gershonLastRea
     } catch {
       /* none */
     }
-    return { agents, heartbeatLastAt, stuckJob };
+    return { agents, heartbeatLastAt, stuckJob, lastJobErrors };
   };
 
   const units: StallUnit[] = [];
@@ -212,7 +215,7 @@ export function stallEmailHtml(v: StallVerdict, hours: number): string {
 <b>Workspace:</b> ${esc(v.workspace)} · ${v.staleCompanies.length} of ${v.totalCompanies} companies not read</p>
 <table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3"><th style="padding:4px 8px;text-align:left">Company</th><th style="padding:4px 8px;text-align:left">Last read</th><th style="padding:4px 8px;text-align:left">Last error</th></tr>${rows}</table>
 <p><a href="${siteUrl()}/collected">Open Collected in Social</a> · <a href="${siteUrl()}/extension">Collector page</a></p>
-<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.96.2</p></div>`;
+<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.96.3</p></div>`;
 }
 
 async function readSent(): Promise<Record<string, string>> {
