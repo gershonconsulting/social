@@ -14,7 +14,7 @@
  *   unit = a client workspace (named by its INTERNAL company), or a CAMPAIGN /
  *          INTERNAL company of the Gershon workspace (plus its Competitor Watch)
  *          that has no workspace of its own.
- *   read = a non-FAILED POST_SYNC SyncJob for the company (or, for a mirrored
+ *   read = a non-FAILED POST_SYNC SyncJob that saw at least one post (v4.96.2) for the company (or, for a mirrored
  *          company, for its Gershon source) — "our collector read it".
  *   a mirrored company only reaches the client once mirror-sync has copied it,
  *   so its effective read is capped at the last mirror-sync run.
@@ -24,6 +24,16 @@
  */
 
 export const DEFAULT_STALL_HOURS = 24;
+
+/**
+ * v4.96.2: a run only counts as a read when the collector actually saw posts.
+ * A page that loads but shows none ("no posts found on the page") used to count,
+ * so Amphasys could go two weeks with nothing collected and never look stalled.
+ * The database queries in collection-stall.ts apply the same rule (itemsProcessed > 0).
+ */
+export function isRealRead(job: { status: string; itemsProcessed: number }): boolean {
+  return job.status !== "FAILED" && job.itemsProcessed > 0;
+}
 const HOUR = 3_600_000;
 
 /** New York offset for a UTC instant (same DST rule as reports/et-days). */
