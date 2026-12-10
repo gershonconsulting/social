@@ -46,3 +46,4 @@ Last deploy request for publish.gershon.ai (gershonconsulting/publish@main)
 2026-12-03T03:15Z v0.36.1 re-trigger (publish@cef07f8) - previous request not live after 27 min - by Claude (nightly)
 2026-12-07T14:46Z v0.38.0 approvals X/Y posts approved, PR #70 (publish@ef242d2) - by Claude, Olivier "ship it" 2026-12-07
 2026-12-08T15:52Z v0.38.0 no team digest / reviewer reminders on Sat-Sun (New York), PR #71 (publish@58eb0b4) - by Claude, Olivier "28" (= OK 10, 11) 2026-12-08
+2026-12-10 v0.38.0 one client review mail per recipient+company+month+kind per day, PR #68 (publish@3cae942) - by Claude, Olivier "All ok for 1 to 10" 2026-12-10
