@@ -1,6 +1,12 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
+
+## v4.97.0 — Settings: big ✓ / ✗ per connection (2026-12-11)
+- Olivier: "a big green check when it is working and a big red cross when it is not… especially Twitter and LinkedIn. We don't have an X account for weeks."
+- ✅ Settings → "Connection status" (top of the page): LinkedIn, X / Twitter, Chrome collector. GREEN only when posts from that network were really written into the workspace in the last 48 h (SocialPost.updatedAt); a stored cookie alone is never green. RED says why (collector "Not signed in to X/LinkedIn", LinkedIn watchdog signed out, no X session, X 429, collector offline) and what to do. Grey = no account tracked on that network.
+- ✅ Rules `src/lib/settings/connection-health-core.ts`, data `GET /api/settings/connection-health` (read-only, never calls LinkedIn/X), card `components/settings/connection-health-card.tsx`. Removed the old "Captured sessions + live validation" card (its server-side test from a Cloudflare IP showed misleading "Test failed"/"Stored"; /api/cookies/verify route kept). X account card: red ✗ "No X account connected" instead of amber.
+- Tests: tests/connection-health.test.mts (8). tsc clean, npm test green, next build ok.
 
 ## v4.96.2 — Empty reads no longer count as collection (2026-12-10)
 - ✅ The "Data collection stopped" alert only counts a run as a read when the collector saw at least one post (`itemsProcessed > 0`). Amphasys 12-08: 12/12 companies "no posts found on the page" still counted as reads, so two weeks of nothing never looked like a stall. Rule: `isRealRead` in collection-stall-core.ts; both DB queries in collection-stall.ts apply it. Tests: collection-stall (+2), full npm test, tsc clean.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, AlertCircle, Loader2, Eye, EyeOff, Unplug } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, Eye, EyeOff, Unplug } from "lucide-react";
 
 /**
  * "Your X account" — v4.8.0.
@@ -112,12 +112,12 @@ export function XAccountCard() {
           </div>
         </div>
         {st?.connected ? (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-50 px-2.5 py-1 rounded-full shrink-0">
-            <CheckCircle2 size={12} /> Connected
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-green-700 bg-green-50 px-3 py-1.5 rounded-full shrink-0">
+            <CheckCircle2 size={22} strokeWidth={2.5} /> X session on file
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full shrink-0">
-            <AlertCircle size={12} /> Not connected
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-red-700 bg-red-50 px-3 py-1.5 rounded-full shrink-0">
+            <XCircle size={22} strokeWidth={2.5} /> No X account connected
           </span>
         )}
       </div>
