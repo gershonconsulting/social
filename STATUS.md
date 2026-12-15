@@ -1,6 +1,11 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-11
+Last updated: 2026-12-15
+
+## v4.97.1 — No stall alert for ended clients (Enzymicals AG) (2026-12-15)
+- Olivier (163): Social kept emailing "Data collection stopped" for Enzymicals AG, though David Liese asked on 2026-12-01 to stop all activities.
+- ✅ `ENDED_CLIENTS` / `isMutedUnit` in collection-stall-core.ts: a unit whose client or workspace name is (or starts with) "Enzymicals" is skipped before any email; listed in the run's `muted`. More names via env COLLECTION_STALL_MUTE (comma list). No data changed, no schema change.
+- Tests: collection-stall +3. tsc clean, npm test green.
 
 ## v4.97.0 — Settings: big ✓ / ✗ per connection (2026-12-11)
 - Olivier: "a big green check when it is working and a big red cross when it is not… especially Twitter and LinkedIn. We don't have an X account for weeks."

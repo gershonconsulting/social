@@ -141,3 +141,29 @@ t("stall loader only counts runs that saw posts", () => {
   assert.equal(reads.length, 2, "both read queries found");
   for (const q of reads) assert.match(q + "}", /itemsProcessed: \{ gt: 0 \}/);
 });
+
+// v4.97.1 — ended clients get no stall alert (Enzymicals AG, stopped 2026-12-01).
+t("ended client: Enzymicals AG workspace is muted, others are not", () => {
+  const { isMutedUnit, mutedNames } = ((C as any).default ?? C) as typeof C;
+  const m = mutedNames("");
+  assert.equal(isMutedUnit({ client: "Enzymicals AG", workspace: "Enzymicals" }, m), true);
+  assert.equal(isMutedUnit({ client: "ENZYMICALS", workspace: "Gershon Consulting" }, m), true);
+  assert.equal(isMutedUnit({ client: "Valos", workspace: "VALOS" }, m), false);
+  assert.equal(isMutedUnit({ client: "Amphasys Bioprocessing", workspace: "Gershon Consulting" }, m), false);
+  // A name that only contains the word elsewhere is not muted.
+  assert.equal(isMutedUnit({ client: "Not Enzymicals", workspace: "Gershon Consulting" }, m), false);
+});
+
+t("ended client: env COLLECTION_STALL_MUTE adds names", () => {
+  const { isMutedUnit, mutedNames } = ((C as any).default ?? C) as typeof C;
+  const m = mutedNames("PhiTech, Flying Secoya");
+  assert.equal(isMutedUnit({ client: "PhiTech Bioinformatics", workspace: "PhiTech" }, m), true);
+  assert.equal(isMutedUnit({ client: "Flying Secoya", workspace: "Gershon Consulting" }, m), true);
+  assert.equal(isMutedUnit({ client: "Valos", workspace: "VALOS" }, m), false);
+});
+
+t("ended client: the send loop skips muted units before sending", () => {
+  const src = readFileSync(new URL("../src/lib/alerts/collection-stall.ts", import.meta.url), "utf8");
+  const loop = src.slice(src.indexOf("for (const v of ev.verdicts)"));
+  assert.ok(loop.indexOf("isMutedUnit(v, muted)") > -1 && loop.indexOf("isMutedUnit(v, muted)") < loop.indexOf("sendResend("));
+});
