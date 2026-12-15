@@ -142,7 +142,7 @@ t("stall loader only counts runs that saw posts", () => {
   for (const q of reads) assert.match(q + "}", /itemsProcessed: \{ gt: 0 \}/);
 });
 
-// v4.97.1 — ended clients get no stall alert (Enzymicals AG, stopped 2026-12-01).
+// v4.97.2 — ended clients get no stall alert (Enzymicals AG, stopped 2026-12-01).
 t("ended client: Enzymicals AG workspace is muted, others are not", () => {
   const { isMutedUnit, mutedNames } = ((C as any).default ?? C) as typeof C;
   const m = mutedNames("");

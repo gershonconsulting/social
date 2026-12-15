@@ -2,10 +2,17 @@
 
 Last updated: 2026-12-15
 
-## v4.97.1 — No stall alert for ended clients (Enzymicals AG) (2026-12-15)
+## v4.97.2 — No stall alert for ended clients (Enzymicals AG) (2026-12-15)
 - Olivier (163): Social kept emailing "Data collection stopped" for Enzymicals AG, though David Liese asked on 2026-12-01 to stop all activities.
 - ✅ `ENDED_CLIENTS` / `isMutedUnit` in collection-stall-core.ts: a unit whose client or workspace name is (or starts with) "Enzymicals" is skipped before any email; listed in the run's `muted`. More names via env COLLECTION_STALL_MUTE (comma list). No data changed, no schema change.
 - Tests: collection-stall +3. tsc clean, npm test green.
+
+## v4.97.1 / extension 0.29.1 — LinkedIn reposts are read (2026-12-15, PR #84, rebased on 4.97.0)
+- Olivier: Flying Secoya, no content collected for Arc Sustainability. Daily briefs since late Nov: Arc Sustainability, Green Toolkit, Pilot500 (and Leverage Point some days) = "posts are on the page but none could be read (LinkedIn layout changed again)". Link and collector are fine (the page opens and shows posts).
+- Cause (reproduced in a DOM model, not yet on the live page): a repost card holds two "Feed post" headings; the reader stopped climbing at the repost header, never saw the date line and dropped the post. Pages that mostly repost staff posts got 0. Also: date line searched in first 8 lines only; media-only posts stored as "Like Comment Repost Send".
+- ✅ gx-linkedin.js: second climb (up to the next post's control button) when no date line; date in first 20 lines; action bar is not text; media-only posts named by image alt; the error now carries the first unreadable card's lines. Normal cards unchanged.
+- Tests: tests/linkedin-repost.test.mjs (8; the old reader fails 7 of them with the exact live error). npm test, tsc, next build green.
+- ❌ Collector Chromes must get 0.29.1 (self-reload when the folder holds it). Then check Arc Sustainability on the next daily brief.
 
 ## v4.97.0 — Settings: big ✓ / ✗ per connection (2026-12-11)
 - Olivier: "a big green check when it is working and a big red cross when it is not… especially Twitter and LinkedIn. We don't have an X account for weeks."

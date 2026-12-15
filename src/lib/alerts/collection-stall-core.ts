@@ -94,7 +94,7 @@ export type StallUnit = {
 };
 
 /**
- * v4.97.1 — clients whose campaign has ended get no "Data collection stopped"
+ * v4.97.2 — clients whose campaign has ended get no "Data collection stopped"
  * alert. Enzymicals AG (client 246): David Liese asked on 2026-12-01 to stop
  * all activities and the campaign officially ended that day, yet the hourly
  * alert kept emailing report@ about it. Nothing is deleted: the client and its

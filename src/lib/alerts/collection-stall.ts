@@ -217,7 +217,7 @@ export function stallEmailHtml(v: StallVerdict, hours: number): string {
 <b>Workspace:</b> ${esc(v.workspace)} · ${v.staleCompanies.length} of ${v.totalCompanies} companies not read</p>
 <table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3"><th style="padding:4px 8px;text-align:left">Company</th><th style="padding:4px 8px;text-align:left">Last read</th><th style="padding:4px 8px;text-align:left">Last error</th></tr>${rows}</table>
 <p><a href="${siteUrl()}/collected">Open Collected in Social</a> · <a href="${siteUrl()}/extension">Collector page</a></p>
-<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.97.1</p></div>`;
+<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.97.2</p></div>`;
 }
 
 async function readSent(): Promise<Record<string, string>> {
@@ -242,7 +242,7 @@ export type StallRun = {
   mirrorSyncAt: string | null;
   stalled: Array<{ client: string; subject: string; sent: boolean; skipped?: string; error?: string }>;
   healthy: number;
-  /** v4.97.1: ended clients (campaign stopped) — never alerted. */
+  /** v4.97.2: ended clients (campaign stopped) — never alerted. */
   muted: string[];
 };
 
