@@ -88,6 +88,8 @@ export type StallUnit = {
     agents: Array<{ label: string; version: string; lastSeenAt: string }>;
     heartbeatLastAt: string | null;
     stuckJob: { requestedAt: string; status: string; claimedAt?: string } | null;
+    /** v4.96.3: errors of the newest finished background collection, e.g. "Not signed in to TWITTER". */
+    lastJobErrors?: string[];
   };
 };
 
@@ -157,11 +159,26 @@ export function stallReason(
     return `Chrome collector offline since ${shortDate(lastRun)}${v}`;
   }
   const err = ownStale.find((c) => c.lastError)?.lastError;
+  // v4.96.3: an X 429 here comes from the server-side backup (Daily Sync), never from the
+  // Chrome collector: any collector read of that X page (posts or error) overwrites it. So
+  // it still standing means the collector did not open the X page at all, which in practice
+  // is the collector browser not signed in to X (the extension then skips X silently).
+  if (err && isServerXRateLimit(err)) {
+    const notSignedIn = (unit.collector.lastJobErrors || []).some((e) => /not signed in to (twitter|x)\b/i.test(e));
+    return notSignedIn
+      ? "collector browser not signed in to X, X pages skipped (server backup: X 429)"
+      : "collector skipped the X page: check X sign-in on the collector browser (server backup: X 429)";
+  }
   if (err) return `collector runs but reads fail: ${err.slice(0, 90)}`;
   // v4.96.1: a browser that polls the queue but never sends posts (typically: not signed in
   // to LinkedIn, so the run stops at "all cookie captures failed" before any upload).
   const who = lastAgent ? ` (${lastAgent.label || "browser"}${lastAgent.version ? `, extension ${lastAgent.version}` : ""})` : "";
   return `collector online${who} but sent nothing for ${ownStale.length} companies — check LinkedIn is signed in on that browser`;
+}
+
+/** The server-side X fetch's rate-limit text (adapters/twitter.ts). */
+export function isServerXRateLimit(error: string): boolean {
+  return /^X \/ Twitter rate limit \(429\)/.test(error);
 }
 
 export function judgeUnit(

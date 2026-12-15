@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "node scripts/build-extension.mjs && next build",
     "start": "next start",
+    "pretest": "tsx tests/x-rate-limit.test.mts",
     "lint": "next lint",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
