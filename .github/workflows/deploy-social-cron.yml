@@ -7,10 +7,10 @@ name: Deploy Social daily brief cron Worker
 #                                             "43 12 * * *" -> POST social.gershon.ai/api/digest/daily
 # Secret binding CRON_SECRET = CF_CRON_SECRET (the same value daily-digest.yml already sends as Bearer
 # to social.gershon.ai). Same route as deploy-socialtracking-cron.yml. Both endpoints are idempotent per ET day.
-# Trigger: push to main touching cron-worker/ or this file, push to branch deploy-cron/social, or manual.
+# Trigger: push to the default branch touching cron-worker/ or this file, push to branch deploy-cron/social, or manual.
 on:
   push:
-    branches: ['main', 'deploy-cron/social']
+    branches: ['claude/social-campaign-verification-jiG5E', 'deploy-cron/social']
     paths: ['cron-worker/**', '.github/workflows/deploy-social-cron.yml']
   workflow_dispatch:
 
