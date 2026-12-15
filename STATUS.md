@@ -2,12 +2,17 @@
 
 Last updated: 2026-12-15
 
+## Daily brief on time: Cloudflare cron Worker deployed (2026-12-15)
+- Cause: GitHub `schedule:` runs of daily-report.yml / daily-digest.yml started 15-21 h late every day in Dec (Mon 12-14 brief arrived Tue 08:57 UTC). cron-worker/ (#58, 12-02) was never deployed.
+- ✅ `.github/workflows/deploy-social-cron.yml` deploys Worker `gershon-social-cron` (11:41 + 12:43 UTC) with secret CRON_SECRET = CF_CRON_SECRET, same route as deploy-socialtracking-cron.yml; runs on push to main touching cron-worker/. Result posted on issue #5.
+- ❌ After the first on-time send: drop the `schedule:` from daily-report.yml / daily-digest.yml (keep the Run button) so a late GitHub run can't send first.
 ## v4.97.1 / extension 0.29.1 — LinkedIn reposts are read (2026-12-15, PR #84, rebased on 4.97.0)
 - Olivier: Flying Secoya, no content collected for Arc Sustainability. Daily briefs since late Nov: Arc Sustainability, Green Toolkit, Pilot500 (and Leverage Point some days) = "posts are on the page but none could be read (LinkedIn layout changed again)". Link and collector are fine (the page opens and shows posts).
 - Cause (reproduced in a DOM model, not yet on the live page): a repost card holds two "Feed post" headings; the reader stopped climbing at the repost header, never saw the date line and dropped the post. Pages that mostly repost staff posts got 0. Also: date line searched in first 8 lines only; media-only posts stored as "Like Comment Repost Send".
 - ✅ gx-linkedin.js: second climb (up to the next post's control button) when no date line; date in first 20 lines; action bar is not text; media-only posts named by image alt; the error now carries the first unreadable card's lines. Normal cards unchanged.
 - Tests: tests/linkedin-repost.test.mjs (8; the old reader fails 7 of them with the exact live error). npm test, tsc, next build green.
 - ❌ Collector Chromes must get 0.29.1 (self-reload when the folder holds it). Then check Arc Sustainability on the next daily brief.
+
 
 ## v4.97.0 — Settings: big ✓ / ✗ per connection (2026-12-11)
 - Olivier: "a big green check when it is working and a big red cross when it is not… especially Twitter and LinkedIn. We don't have an X account for weeks."
