@@ -1,4 +1,4 @@
-// LinkedIn company-page reader for LinkedIn's new page layout. (extension 0.13.2)
+// LinkedIn company-page reader for LinkedIn's new page layout. (extension 0.29.1)
 //
 // 0.13.2 — WRONG OR DEAD LINKS ARE NAMED. A tracked company whose LinkedIn link
 // leads nowhere ("This page doesn't exist", /company/unavailable/) used to come
@@ -162,24 +162,83 @@ self.linkedinDomScraper = function (scrollPasses) {
       return out;
     }
 
+    // 0.29.1: a post card is the block around its "control menu" button.
+    // Until 0.29.0 the climb stopped as soon as the block held two "Feed post"
+    // headings. A repost holds two of them (the repost and the post it shares),
+    // so the climb stopped at the repost's header line, the date line was never
+    // in the block and the post was dropped. Pages that mostly repost (Arc
+    // Sustainability, Green Toolkit, Pilot500 — Dec 2026) yielded nothing and
+    // reported "posts are on the page but none could be read". The first climb
+    // is kept; when it finds no date line, the block is grown until it would
+    // hold a second control-menu button (= the next post).
+    var CTRL = 'button[aria-label^="Open control menu for post"]';
+    function climbByHeading(btn) {
+      var card = btn;
+      for (var k = 0; k < 16 && card.parentElement; k++) {
+        var up = card.parentElement;
+        if (((up.innerText || "").match(/Feed post/g) || []).length > 1) break;
+        card = up;
+      }
+      return card;
+    }
+    function climbByButton(btn) {
+      var card = btn;
+      for (var k = 0; k < 20 && card.parentElement; k++) {
+        var up = card.parentElement;
+        var n = 0;
+        try { n = up.querySelectorAll(CTRL).length; } catch (_) { n = 2; }
+        if (n > 1) break;
+        card = up;
+      }
+      return card;
+    }
+    function linesOf(card) {
+      return (card.innerText || "").split("\n").map(function (s) { return s.replace(/​/g, "").trim(); }).filter(Boolean);
+    }
+    // 0.29.1: the date line can sit below a long header (repost line, the
+    // author's name twice, "• 3rd+", headline, "Visit my website"...): look in
+    // the first 20 lines, not 8.
+    function dateIndex(lines) {
+      for (var j = 0; j < Math.min(lines.length, 20); j++) {
+        if (/•/.test(lines[j]) && parseDate(lines[j].split("•")[0])) return j;
+      }
+      return -1;
+    }
+    // 0.29.1: a post with no text (image, video or document only) used to be
+    // dropped. It is kept, named by its media description.
+    function mediaLabel(card) {
+      try {
+        var doc = card.querySelector("[aria-label*='page of document'], [aria-label*='Document']");
+        if (doc) return "[document] " + (doc.getAttribute("aria-label") || "").slice(0, 120);
+        var imgs = card.querySelectorAll("img[alt]");
+        for (var i = 0; i < imgs.length; i++) {
+          var alt = (imgs[i].getAttribute("alt") || "").trim();
+          var src = imgs[i].getAttribute("src") || "";
+          if (alt && /media|dms|feedshare/i.test(src) && !/logo|profile|photo of/i.test(alt)) return "[image] " + alt.slice(0, 200);
+        }
+        if (card.querySelector("video")) return "[video]";
+      } catch (_) {}
+      return "";
+    }
+    var lastMiss = null;
+
     function readNew() {
-      var buttons = document.querySelectorAll('button[aria-label^="Open control menu for post"]');
+      var buttons = document.querySelectorAll(CTRL);
       var posts = [], seen = {}, pageUrl = location.origin + location.pathname;
       var v = vanity();
       for (var i = 0; i < buttons.length; i++) {
         try {
-          var card = buttons[i];
-          for (var k = 0; k < 16 && card.parentElement; k++) {
-            var up = card.parentElement;
-            if (((up.innerText || "").match(/Feed post/g) || []).length > 1) break;
-            card = up;
+          var card = climbByHeading(buttons[i]);
+          var lines = linesOf(card);
+          var di = dateIndex(lines);
+          if (di < 0) {
+            var wider = climbByButton(buttons[i]);
+            if (wider !== card) {
+              var wl = linesOf(wider), wd = dateIndex(wl);
+              if (wd >= 0) { card = wider; lines = wl; di = wd; }
+            }
           }
-          var lines = (card.innerText || "").split("\n").map(function (s) { return s.replace(/\u200b/g, "").trim(); }).filter(Boolean);
-          var di = -1;
-          for (var j = 0; j < Math.min(lines.length, 8); j++) {
-            if (/•/.test(lines[j]) && parseDate(lines[j].split("•")[0])) { di = j; break; }
-          }
-          if (di < 0) continue;
+          if (di < 0) { if (!lastMiss) lastMiss = "no date line in: " + lines.slice(0, 10).join(" | ").slice(0, 300); continue; }
           var publishedAt = parseDate(lines[di].split("•")[0]);
           var start = di + 1;
           if (lines[start] === "Follow" || lines[start] === "Following") start++;
@@ -189,6 +248,9 @@ self.linkedinDomScraper = function (scrollPasses) {
             var L = lines[q];
             if (/^…\s*more$/.test(L) || L === "·") break;
             if (num(L) !== null && q > start) break;
+            // 0.29.1: the action bar is not post text (a media-only post used
+            // to be stored as "Like Comment Repost Send").
+            if (/^(Like|Comment|Repost|Send)$/.test(L)) break;
             body.push(L);
           }
           for (var r2 = lines.length - 1; r2 >= 0 && tailNums.length < 4; r2--) {
@@ -197,7 +259,8 @@ self.linkedinDomScraper = function (scrollPasses) {
             tailNums.unshift(nv);
           }
           var text = body.join("\n").trim();
-          if (!text) continue;
+          if (!text) text = mediaLabel(card);
+          if (!text) { if (!lastMiss) lastMiss = "no text after date line: " + lines.slice(0, 10).join(" | ").slice(0, 300); continue; }
           var html = card.innerHTML || "";
           var act = html.match(/urn:li:activity:(\d{15,20})/);
           var id = act ? act[1] : "lih-" + fingerprint(v + "|" + text.replace(/\s+/g, " ").slice(0, 160));
@@ -219,7 +282,7 @@ self.linkedinDomScraper = function (scrollPasses) {
             likeCount: counts.likes || 0,
             commentCount: counts.comments || 0,
             shareCount: counts.reposts || 0,
-            rawPayload: { source: "extension-v0.24.0-sdui", dateText: lines[di].slice(0, 60), counts: counts }
+            rawPayload: { source: "extension-v0.29.1-sdui", dateText: lines[di].slice(0, 60), counts: counts }
           });
         } catch (_) {}
       }
@@ -296,7 +359,9 @@ self.linkedinDomScraper = function (scrollPasses) {
         if (/no posts yet|hasn'?t posted/i.test(bodyText.slice(0, 4000))) {
           resolve({ posts: [], error: "no posts on this company page" });
         } else if (/Feed post/.test(bodyText)) {
-          resolve({ posts: [], error: "posts are on the page but none could be read (LinkedIn layout changed again)" });
+          // 0.29.1: say what the first unreadable card looked like, so the
+          // daily report shows the cause instead of a guess.
+          resolve({ posts: [], error: "posts are on the page but none could be read (LinkedIn layout changed again)" + (lastMiss ? " — " + lastMiss : "") });
         } else {
           resolve({ posts: [], error: "no posts found on the page (it may not have loaded)" });
         }
