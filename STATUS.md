@@ -1,13 +1,27 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-11
+Last updated: 2026-12-15
 
-## v4.96.4 / extension 0.29.1 — LinkedIn reposts are read (2026-12-11)
+## v4.97.1 / extension 0.29.1 — LinkedIn reposts are read (2026-12-15, PR #84, rebased on 4.97.0)
 - Olivier: Flying Secoya, no content collected for Arc Sustainability. Daily briefs since late Nov: Arc Sustainability, Green Toolkit, Pilot500 (and Leverage Point some days) = "posts are on the page but none could be read (LinkedIn layout changed again)". Link and collector are fine (the page opens and shows posts).
 - Cause (reproduced in a DOM model, not yet on the live page): a repost card holds two "Feed post" headings; the reader stopped climbing at the repost header, never saw the date line and dropped the post. Pages that mostly repost staff posts got 0. Also: date line searched in first 8 lines only; media-only posts stored as "Like Comment Repost Send".
 - ✅ gx-linkedin.js: second climb (up to the next post's control button) when no date line; date in first 20 lines; action bar is not text; media-only posts named by image alt; the error now carries the first unreadable card's lines. Normal cards unchanged.
 - Tests: tests/linkedin-repost.test.mjs (8; the old reader fails 7 of them with the exact live error). npm test, tsc, next build green.
 - ❌ Collector Chromes must get 0.29.1 (self-reload when the folder holds it). Then check Arc Sustainability on the next daily brief.
+
+## v4.97.0 — Settings: big ✓ / ✗ per connection (2026-12-11)
+- Olivier: "a big green check when it is working and a big red cross when it is not… especially Twitter and LinkedIn. We don't have an X account for weeks."
+- ✅ Settings → "Connection status" (top of the page): LinkedIn, X / Twitter, Chrome collector. GREEN only when posts from that network were really written into the workspace in the last 48 h (SocialPost.updatedAt); a stored cookie alone is never green. RED says why (collector "Not signed in to X/LinkedIn", LinkedIn watchdog signed out, no X session, X 429, collector offline) and what to do. Grey = no account tracked on that network.
+- ✅ Rules `src/lib/settings/connection-health-core.ts`, data `GET /api/settings/connection-health` (read-only, never calls LinkedIn/X), card `components/settings/connection-health-card.tsx`. Removed the old "Captured sessions + live validation" card (its server-side test from a Cloudflare IP showed misleading "Test failed"/"Stored"; /api/cookies/verify route kept). X account card: red ✗ "No X account connected" instead of amber.
+- Tests: tests/connection-health.test.mts (8). tsc clean, npm test green, next build ok.
+
+## v4.96.3 — PuenteLatin / AmericanAbroad "X rate limit (429)" stall alert (2026-12-10)
+- Olivier: "PuenteLatin - Data collection stopped - last read 2026-12-08 · reads fail: X rate limit (429)".
+- Cause found: the 429 text is from the SERVER-SIDE X backup (Daily Sync, one X account for ~100 companies, X allows ~50 calls / 15 min) and it was still on the connection on 12-10, so the Chrome collector had not opened @PuenteLatin or @AmericanAbroadN since 12-09 20:08 UTC at least (any collector read overwrites lastSyncError). LinkedIn kept being read. Both companies are X-only, so they stall. The extension skips X silently when its X session capture fails (not signed in to X).
+- ✅ Alert reason: a server X 429 is no longer reported as "reads fail"; it now says the collector skipped the X page (check X sign-in), or "not signed in to X" when the last background run reported it (`isServerXRateLimit`, `collector.lastJobErrors`).
+- ✅ X backup: no more 2-s retry on 429; after a 429 the adapter stops calling X until x-rate-limit-reset (else 15 min) and reports RATE_LIMITED "not called" (per worker instance). Stops ~100 back-to-back 429s on the account.
+- Tests: collection-stall +2, tests/x-rate-limit.test.mts (4).
+- ❌ Human: sign the collector browser back in to X (x.com), then "Collect now" on /extension.
 
 ## v4.96.2 — Empty reads no longer count as collection (2026-12-10)
 - ✅ The "Data collection stopped" alert only counts a run as a read when the collector saw at least one post (`itemsProcessed > 0`). Amphasys 12-08: 12/12 companies "no posts found on the page" still counted as reads, so two weeks of nothing never looked like a stall. Rule: `isRealRead` in collection-stall-core.ts; both DB queries in collection-stall.ts apply it. Tests: collection-stall (+2), full npm test, tsc clean.
