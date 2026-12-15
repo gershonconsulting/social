@@ -5,6 +5,7 @@ name: Deploy Social daily brief cron Worker
 # so the Daily brief arrives a day late. Cloudflare Cron Triggers fire on time.
 # Crons (UTC, see cron-worker/wrangler.toml): "41 11 * * *" -> POST social.gershon.ai/api/report/daily
 #                                             "43 12 * * *" -> POST social.gershon.ai/api/digest/daily
+# Mon-Fri 11:43 / 22:47 UTC -> POST report.gershoncrm.com/api/digest?mode=morning|evening (report app digest).
 # Secret binding CRON_SECRET = CF_CRON_SECRET (the same value daily-digest.yml already sends as Bearer
 # to social.gershon.ai). Same route as deploy-socialtracking-cron.yml. Both endpoints are idempotent per ET day.
 # Trigger: push to the default branch touching cron-worker/ or this file, push to branch deploy-cron/social, or manual.
@@ -47,6 +48,25 @@ jobs:
           test "${PIPESTATUS[0]}" = "0" || { echo "DEPLOY FAILED" | tee -a /tmp/log.txt; exit 1; }
           printf '%s' "$KEY" | npx --yes wrangler@3 secret put CRON_SECRET 2>&1 | tail -5 | tee -a /tmp/log.txt
 
+      - name: Report digest key (only if the Worker has none yet)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          HAS=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$A/workers/scripts/gershon-social-cron/secrets" -H "Authorization: Bearer $T" | jq -r '[.result[]?.name] | index("REPORT_DIGEST_KEY") != null')
+          if [ "$HAS" = "true" ]; then echo "REPORT_DIGEST_KEY already set: kept" | tee -a /tmp/log.txt; exit 0; fi
+          # Random key, never printed: Worker secret REPORT_DIGEST_KEY + report Pages secret DIGEST_CRON_KEY.
+          K=$(openssl rand -hex 32); echo "::add-mask::$K"
+          cd cron-worker
+          printf '%s' "$K" | npx --yes wrangler@3 secret put REPORT_DIGEST_KEY 2>&1 | tail -3 | tee -a /tmp/log.txt
+          printf '%s' "$K" | npx --yes wrangler@3 pages secret put DIGEST_CRON_KEY --project-name gershoncrm-report 2>&1 | tail -3 | tee -a /tmp/log.txt
+          # A Pages secret applies from the next deployment: redeploy report's production branch (same code).
+          curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$A/pages/projects/gershoncrm-report/deployments" -H "Authorization: Bearer $T" | jq -c '{success,errors,id:.result.id}' | tee -a /tmp/log.txt
+          echo "REPORT_DIGEST_KEY_NEW=1" >> $GITHUB_ENV
+          echo "K=$K" >> $GITHUB_ENV
+
       - name: Check schedules and secret on Cloudflare
         env:
           T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -65,6 +85,17 @@ jobs:
           CODE=$(curl -sS -m 90 -o /tmp/chk.json -w '%{http_code}' -H "Authorization: Bearer $KEY" \
             "https://social.gershon.ai/api/cron/recompute-publish-only?dry=1&from=2099-01-01" || echo 000)
           echo "auth check (400 = key accepted, 401 = wrong key): HTTP $CODE" | tee -a /tmp/log.txt
+
+      - name: Report digest auth check (dry run, sends nothing)
+        if: env.REPORT_DIGEST_KEY_NEW == '1'
+        run: |
+          for i in $(seq 1 20); do
+            sleep 30
+            CODE=$(curl -sS -m 90 -o /tmp/rd.json -w '%{http_code}' -X POST -H "Authorization: Bearer $K" \
+              "https://report.gershoncrm.com/api/digest?mode=morning&dry=json" || echo 000)
+            [ "$CODE" = "200" ] && break
+          done
+          echo "report digest dry run with the new key: HTTP $CODE $(jq -c '{ok,dry,subject}' /tmp/rd.json 2>/dev/null)" | tee -a /tmp/log.txt
 
       - name: Post result to the jobs log issue
         if: always()

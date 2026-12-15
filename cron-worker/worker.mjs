@@ -18,12 +18,25 @@
  * Cloudflare Pages project gershoncrm-social (GitHub repository secret CF_CRON_SECRET).
  */
 export const BASE = "https://social.gershon.ai";
+// report.gershoncrm.com's daily digest to Olivier (gershonconsulting/report, /api/digest): its GitHub schedule ran
+// 6-21 h late or not at all in Dec 2026. Called with its own key REPORT_DIGEST_KEY (= DIGEST_CRON_KEY on the
+// gershoncrm-report Pages project), never with CRON_SECRET. Idempotent per mode + New York day.
+export const REPORT_DIGEST = "https://report.gershoncrm.com/api/digest";
 
 // Cloudflare cron string (as written in wrangler.toml) -> endpoints to POST.
 export const SCHEDULE = {
   "41 11 * * *": ["/api/report/daily"], // 11:41 UTC, same as daily-report.yml: the Daily brief
   "43 12 * * *": ["/api/digest/daily"], // 12:43 UTC, same as daily-digest.yml: fallback (sends the brief if still unsent) + Friday pack flush
+  "43 11 * * MON-FRI": [REPORT_DIGEST + "?mode=morning"], // 6:43 AM ET (EST): report app "Morning summary" (was Claude task #28)
+  "47 22 * * MON-FRI": [REPORT_DIGEST + "?mode=evening"], // 5:47 PM ET (EST): report app "What to test" (was Claude task #40)
 };
+
+// Which URL and which secret a schedule entry uses: absolute report-digest URLs use REPORT_DIGEST_KEY,
+// social paths use CRON_SECRET on BASE.
+export function target(path, env, base = BASE) {
+  if (String(path).startsWith(REPORT_DIGEST)) return { url: path, key: env && env.REPORT_DIGEST_KEY, keyName: "REPORT_DIGEST_KEY" };
+  return { url: base + path, key: env && env.CRON_SECRET, keyName: "CRON_SECRET" };
+}
 
 // Retry only what can succeed on a second try; the endpoint is idempotent per day.
 export const RETRY_DELAYS_MS = [10000, 60000, 180000];
@@ -41,16 +54,17 @@ export async function callEndpoint(path, env, opts = {}) {
   const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const delays = opts.delays ?? RETRY_DELAYS_MS;
   const base = opts.base ?? BASE;
-  if (!env || !env.CRON_SECRET) {
-    console.error(`[cron] ${path}: CRON_SECRET binding missing - not called`);
-    return { path, status: 0, ok: false, attempts: 0, body: "CRON_SECRET missing" };
+  const tg = target(path, env, base);
+  if (!tg.key) {
+    console.error(`[cron] ${path}: ${tg.keyName} binding missing - not called`);
+    return { path, status: 0, ok: false, attempts: 0, body: `${tg.keyName} missing` };
   }
   let last = { path, status: 0, ok: false, attempts: 0, body: "" };
   for (let attempt = 1; attempt <= delays.length + 1; attempt++) {
     try {
-      const r = await doFetch(base + path, {
+      const r = await doFetch(tg.url, {
         method: "POST",
-        headers: { Authorization: `Bearer ${env.CRON_SECRET}`, "User-Agent": "gershon-social-cron" },
+        headers: { Authorization: `Bearer ${tg.key}`, "User-Agent": "gershon-social-cron" },
       });
       const body = (await r.text()).slice(0, 500);
       last = { path, status: r.status, ok: r.ok, attempts: attempt, body };
@@ -78,6 +92,6 @@ export default {
   },
   // No manual trigger over HTTP on purpose: use the GitHub "Run workflow" button for that.
   async fetch() {
-    return new Response("GC Social report schedule: 11:41 UTC POST " + BASE + "/api/report/daily, 12:43 UTC POST " + BASE + "/api/digest/daily", { status: 200 });
+    return new Response("GC report schedule: 11:41 UTC POST " + BASE + "/api/report/daily, 12:43 UTC POST " + BASE + "/api/digest/daily, Mon-Fri 11:43 + 22:47 UTC POST " + REPORT_DIGEST, { status: 200 });
   },
 };
