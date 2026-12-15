@@ -5,6 +5,7 @@ Last updated: 2026-12-15
 ## Daily brief on time: Cloudflare cron Worker deployed (2026-12-15)
 - Cause: GitHub `schedule:` runs of daily-report.yml / daily-digest.yml started 15-21 h late every day in Dec (Mon 12-14 brief arrived Tue 08:57 UTC). cron-worker/ (#58, 12-02) was never deployed.
 - ✅ `.github/workflows/deploy-social-cron.yml` deploys Worker `gershon-social-cron` (11:41 + 12:43 UTC) with secret CRON_SECRET = CF_CRON_SECRET, same route as deploy-socialtracking-cron.yml; runs on push to the default branch touching cron-worker/. Result posted on issue #5.
+- ✅ (PR B, needs Olivier's OK: new key) Same Worker also sends report.gershoncrm.com's digest on time: Mon-Fri 11:43 + 22:47 UTC POST /api/digest?mode=morning|evening with REPORT_DIGEST_KEY (random, made once by the deploy workflow, also set as DIGEST_CRON_KEY on the gershoncrm-report Pages project, which is then redeployed; dry-run check sends nothing). Needs gershonconsulting/report PR #17 live.
 - ❌ After the first on-time send: drop the `schedule:` from daily-report.yml / daily-digest.yml (keep the Run button) so a late GitHub run can't send first.
 ## v4.97.1 / extension 0.29.1 — LinkedIn reposts are read (2026-12-15, PR #84, rebased on 4.97.0)
 - Olivier: Flying Secoya, no content collected for Arc Sustainability. Daily briefs since late Nov: Arc Sustainability, Green Toolkit, Pilot500 (and Leverage Point some days) = "posts are on the page but none could be read (LinkedIn layout changed again)". Link and collector are fine (the page opens and shows posts).

@@ -4,7 +4,7 @@
 // Run: node tests/cron-worker.test.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import worker, { SCHEDULE, BASE, pathsFor, callEndpoint, runSchedule } from '../cron-worker/worker.mjs'
+import worker, { SCHEDULE, BASE, REPORT_DIGEST, pathsFor, callEndpoint, runSchedule } from '../cron-worker/worker.mjs'
 
 let passed = 0
 const t = async (name, fn) => { await fn(); passed++; console.log('ok -', name) }
@@ -22,7 +22,7 @@ function mock(steps) {
   }
   return { calls, impl }
 }
-const env = { CRON_SECRET: 's3cret' }
+const env = { CRON_SECRET: 's3cret', REPORT_DIGEST_KEY: 'r3port' }
 const sleep = async () => {}
 
 await t('wrangler.toml crons == SCHEDULE keys', () => {
@@ -90,4 +90,17 @@ await t('runSchedule: unknown cron calls nothing; scheduled() uses waitUntil', a
   assert.equal(page.status, 200)
 })
 
-console.log(`cron-worker.test: ${passed}/8 passed`)
+await t('report digest: Mon-Fri morning + evening, own key, never CRON_SECRET', async () => {
+  assert.deepEqual(pathsFor('43 11 * * MON-FRI'), ['https://report.gershoncrm.com/api/digest?mode=morning'])
+  assert.deepEqual(pathsFor('47 22 * * MON-FRI'), ['https://report.gershoncrm.com/api/digest?mode=evening'])
+  const m = mock([200]); quiet()
+  const r = await callEndpoint(REPORT_DIGEST + '?mode=morning', env, { fetchImpl: m.impl, sleep }); loud()
+  assert.equal(r.ok, true)
+  assert.equal(m.calls[0].url, 'https://report.gershoncrm.com/api/digest?mode=morning')
+  assert.equal(m.calls[0].init.headers.Authorization, 'Bearer r3port')
+  const m2 = mock([200]); quiet()
+  const r2 = await callEndpoint(REPORT_DIGEST + '?mode=evening', { CRON_SECRET: 's3cret' }, { fetchImpl: m2.impl, sleep }); loud()
+  assert.equal(r2.ok, false); assert.equal(m2.calls.length, 0)
+})
+
+console.log(`cron-worker.test: ${passed}/9 passed`)
