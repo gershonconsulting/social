@@ -9,8 +9,8 @@ name: Daily progress report
 # retry, or the daily-digest fallback path cannot double-send.
 
 on:
-  schedule:
-    - cron: '41 11 * * *'   # off the hour: GitHub delays/drops :00 runs (11-30 fix)
+  # Timer moved to Cloudflare (Worker gershon-social-cron, cron-worker/wrangler.toml) on 2026-12-15:
+  # GitHub's schedule ran this 15-21 h late and let a late run send first. Run button kept.
   workflow_dispatch:
 
 jobs:
