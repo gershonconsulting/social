@@ -67,11 +67,23 @@ export function competitiveSubjectLine(r: HighlightInput, workspace?: string | n
  * to the workspace name when the workspace has no company.
  */
 export function pickWorkspaceCompany(
-  companies: Array<{ id: string; name: string; clientType: string }>,
+  companies: Array<{ id: string; name: string; clientType: string; status?: string | null; archivedAt?: Date | string | null }>,
   settingKeys: string[],
   workspaceName: string,
 ): string {
-  const usable = companies.filter((c) => c.name.trim() && (c.clientType === "CLIENT" || c.clientType === "COMPANY"));
-  const keyed = usable.find((c) => settingKeys.includes(`competitors:${c.id}`));
-  return (keyed || usable[0])?.name.trim() || workspaceName;
+  // v4.97.3: the `competitors:<id>` setting names the workspace's own company whatever its clientType
+  // (mirrors made as INTERNAL/PROSPECT/PARTNER, or archived after the campaign ended, were skipped
+  // and the subject fell back to the person-named workspace: Urban Factory, Meteor Biotech, Enzymicals AG, MAbSilico).
+  const named = companies.filter((c) => c.name.trim());
+  const live = (c: { status?: string | null; archivedAt?: Date | string | null }) => !c.archivedAt && c.status !== "ARCHIVED";
+  const own = (c: { clientType: string }) => c.clientType === "CLIENT" || c.clientType === "COMPANY";
+  const watched = (c: { clientType: string }) => c.clientType === "COMPETITION";
+  const keyed = named.filter((c) => !watched(c) && settingKeys.includes(`competitors:${c.id}`));
+  const pick =
+    keyed.find((c) => live(c) && own(c)) ||
+    keyed.find(live) ||
+    keyed[0] ||
+    named.find((c) => live(c) && own(c)) ||
+    named.find(own);
+  return pick?.name.trim() || workspaceName;
 }

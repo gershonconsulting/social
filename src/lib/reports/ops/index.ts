@@ -55,9 +55,9 @@ async function workspaceCompany(orgId: string, fallback: string): Promise<string
   try {
     const [cs, st] = await Promise.all([
       rawDb.client.findMany({
-        where: { organizationId: orgId, archivedAt: null, status: { not: "ARCHIVED" }, clientType: { in: ["CLIENT", "COMPANY"] } },
+        where: { organizationId: orgId, clientType: { not: "COMPETITION" } },
         orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, clientType: true },
+        select: { id: true, name: true, clientType: true, status: true, archivedAt: true },
       }),
       rawDb.orgSetting.findMany({ where: { organizationId: orgId, key: { startsWith: "competitors:" } }, select: { key: true } }),
     ]);
