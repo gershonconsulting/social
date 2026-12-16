@@ -93,6 +93,36 @@ export type StallUnit = {
   };
 };
 
+/**
+ * v4.97.2 — clients whose campaign has ended get no "Data collection stopped"
+ * alert. Enzymicals AG (client 246): David Liese asked on 2026-12-01 to stop
+ * all activities and the campaign officially ended that day, yet the hourly
+ * alert kept emailing report@ about it. Nothing is deleted: the client and its
+ * data stay as they are; only this internal email is skipped.
+ * Extra names can be added with env COLLECTION_STALL_MUTE (comma-separated).
+ */
+export const ENDED_CLIENTS: readonly string[] = ["Enzymicals"];
+
+function norm(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function mutedNames(env?: string | null): string[] {
+  const extra = (env || "").split(",").map((x) => x.trim()).filter(Boolean);
+  return [...ENDED_CLIENTS, ...extra].map(norm).filter(Boolean);
+}
+
+/** True when the unit's client or workspace name is, or starts with, a muted name ("Enzymicals" mutes "Enzymicals AG"). */
+export function isMutedUnit(u: { client: string; workspace: string }, muted: string[]): boolean {
+  const names = [norm(u.client), norm(u.workspace)];
+  return muted.some((m) => names.some((n) => n === m || n.startsWith(m + " ")));
+}
+
 export type StallVerdict = {
   key: string;
   client: string;
