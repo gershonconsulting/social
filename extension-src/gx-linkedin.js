@@ -198,9 +198,25 @@ self.linkedinDomScraper = function (scrollPasses) {
     // 0.29.1: the date line can sit below a long header (repost line, the
     // author's name twice, "• 3rd+", headline, "Visit my website"...): look in
     // the first 20 lines, not 8.
+    // 0.29.2 (Dec 2026): LinkedIn now also writes the date line with a middle
+    // dot ("2w · Edited ·") or puts the date alone on its line with the dot on
+    // the next one. Only "•" was accepted, so pages on that layout (Valos'
+    // competitors, WALLIX) gave "no date line in: Feed post | <Company> | ·".
+    // A line counts as the date line when it starts with a date and then has a
+    // dot, "Edited", or nothing else.
+    var DOTS = /[•·∙⋅]/;
+    function dateOf(line) {
+      var head = line.split(DOTS)[0].trim();
+      if (!head) return null;
+      var rest = line.slice(line.indexOf(head) + head.length).trim();
+      var tail = head.replace(/^(\d+\s*(s|m|min|h|hr|d|w|mo|yr|y)|[A-Za-z]{3,9}\.?\s+\d{1,2}(,\s*\d{4})?)\b/i, "").trim();
+      if (tail && !/^edited$/i.test(tail)) return null;
+      if (!rest && !tail && !/^(\d+\s*(s|m|min|h|hr|d|w|mo|yr|y)|[A-Za-z]{3,9}\.?\s+\d{1,2}(,\s*\d{4})?)$/i.test(head)) return null;
+      return parseDate(head);
+    }
     function dateIndex(lines) {
       for (var j = 0; j < Math.min(lines.length, 20); j++) {
-        if (/•/.test(lines[j]) && parseDate(lines[j].split("•")[0])) return j;
+        if (dateOf(lines[j])) return j;
       }
       return -1;
     }
@@ -239,9 +255,11 @@ self.linkedinDomScraper = function (scrollPasses) {
             }
           }
           if (di < 0) { if (!lastMiss) lastMiss = "no date line in: " + lines.slice(0, 10).join(" | ").slice(0, 300); continue; }
-          var publishedAt = parseDate(lines[di].split("•")[0]);
+          var publishedAt = dateOf(lines[di]);
           var start = di + 1;
-          if (lines[start] === "Follow" || lines[start] === "Following") start++;
+          // 0.29.2: skip what can follow the date: a lone dot, "Edited", the
+          // visibility word, "Follow".
+          while (start < lines.length && /^([•·∙⋅]|Edited|Follow|Following|Visible to anyone on or off LinkedIn)$/i.test(lines[start])) start++;
           var body = [];
           var tailNums = [];
           for (var q = start; q < lines.length; q++) {
@@ -282,7 +300,7 @@ self.linkedinDomScraper = function (scrollPasses) {
             likeCount: counts.likes || 0,
             commentCount: counts.comments || 0,
             shareCount: counts.reposts || 0,
-            rawPayload: { source: "extension-v0.29.1-sdui", dateText: lines[di].slice(0, 60), counts: counts }
+            rawPayload: { source: "extension-v0.29.2-sdui", dateText: lines[di].slice(0, 60), counts: counts }
           });
         } catch (_) {}
       }
