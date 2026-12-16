@@ -19,6 +19,8 @@ import { getCollectionStatus } from "./dashboard-content";
 import { DashboardOverviewClient } from "./dashboard-overview-client";
 import { getCurrentOrgId } from "@/lib/scoped-db";
 import { objectivesFor, DEFAULT_PER_WEEK } from "@/lib/campaigns/objectives";
+import { pickDashboardScope, WORKSPACE_TYPES, type DashScope } from "@/lib/dashboard/scope";
+import { getSourceOnlyIds, hideSourceOnly } from "@/lib/competitors/source-only";
 
 export interface DashCompany {
   id: string;
@@ -60,6 +62,8 @@ export interface DashData {
   collection: { state: string; platform: string; companyIdx: number; lastSyncAt: string | null }[];
   lastUpdate: string | null;
   today: string;
+  /** campaign = Gershon's campaign book; workspace = a client workspace's own companies (v4.98.0). */
+  scope: DashScope;
 }
 
 const PLAT_IDX: Record<string, number> = { LINKEDIN: 0, TWITTER: 1 };
@@ -69,11 +73,26 @@ function isoDay(d: Date) {
 }
 
 export async function DashboardOverview() {
-  const clients = await prisma.client.findMany({
+  const campaign = await prisma.client.findMany({
     where: { status: "ACTIVE", clientType: "CAMPAIGN" },
-    select: { id: true, name: true, logoUrl: true, campaignStartDate: true },
+    select: { id: true, name: true, logoUrl: true, campaignStartDate: true, clientType: true },
     orderBy: { name: "asc" },
   });
+  // v4.98.0: a client workspace has no CAMPAIGN company, so it shows its own
+  // brand and the companies it tracks instead of an empty page.
+  const { scope, clients } = pickDashboardScope(
+    campaign,
+    campaign.length
+      ? []
+      : hideSourceOnly(
+          await prisma.client.findMany({
+            where: { status: "ACTIVE", clientType: { in: [...WORKSPACE_TYPES] as never } },
+            select: { id: true, name: true, logoUrl: true, campaignStartDate: true, clientType: true },
+            orderBy: { name: "asc" },
+          }),
+          await getSourceOnlyIds(await getCurrentOrgId().catch(() => null)),
+        ),
+  );
   const ids = clients.map((c) => c.id);
   const idx = new Map(ids.map((id, i) => [id, i]));
   const now = new Date();
@@ -207,6 +226,7 @@ export async function DashboardOverview() {
       .map((x) => ({ state: x.state, platform: x.platform, companyIdx: idx.get(x.clientId)!, lastSyncAt: x.lastSyncAt })),
     lastUpdate: collection.lastUpdate,
     today,
+    scope,
   };
 
   return <DashboardOverviewClient data={data} />;

@@ -1,7 +1,13 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
+## v4.98.0 — Client workspaces' Dashboard no longer empty (2026-12-16)
+- Juliana 12-16: on every Flexidesktop the Social dashboard shows no data, though Health is green and sync ran (Valos / Dmitri first).
+- Cause: Dashboard (v4.58.0) is hard-scoped to CAMPAIGN companies. Client workspaces hold INTERNAL / PARTNER / COMPETITION only, so it read "0 campaign companies", 0/0 networks. Posts were there (Summary page shows them).
+- ✅ `src/lib/dashboard/scope.ts` `pickDashboardScope`: CAMPAIGN companies when any (Gershon, unchanged); else every tracked company, own brand first; source-only competitors still hidden. Header says "Your company and the companies you track". No schema change, no data touched.
+- Tests: tests/dashboard-scope.test.mts (3). tsc clean, npm test green.
+- ❌ Waiting on Olivier's OK to merge (changes what clients see); live check after merge.
 ## Daily brief on time: Cloudflare cron Worker deployed (2026-12-15)
 - Cause: GitHub `schedule:` runs of daily-report.yml / daily-digest.yml started 15-21 h late every day in Dec (Mon 12-14 brief arrived Tue 08:57 UTC). cron-worker/ (#58, 12-02) was never deployed.
 - ✅ `.github/workflows/deploy-social-cron.yml` deploys Worker `gershon-social-cron` (11:41 + 12:43 UTC) with secret CRON_SECRET = CF_CRON_SECRET, same route as deploy-socialtracking-cron.yml; runs on push to the default branch touching cron-worker/. Result posted on issue #5.

@@ -327,10 +327,10 @@ export function DashboardOverviewClient({ data }: { data: DashData }) {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-[13px] font-medium text-red-700 mb-1">Campaigns · objective 5 posts a week, every weekday</div>
+          <div className="text-[13px] font-medium text-red-700 mb-1">{data.scope === "workspace" ? "Your company and the companies you track · objective 5 posts a week" : "Campaigns · objective 5 posts a week, every weekday"}</div>
           <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-gray-900">Dashboard</h1>
           <p className="text-sm text-gray-600 mt-1 flex flex-wrap items-center gap-x-1.5">
-            <span>{companies.length} campaign companies · {range.monthly ? `${monthLabel(range.from)} – ${monthLabel(range.to)}` : `${shortDate(range.from)} – ${shortDate(minS(range.to, today))}`}</span>
+            <span>{companies.length} {data.scope === "workspace" ? "companies" : "campaign companies"} · {range.monthly ? `${monthLabel(range.from)} – ${monthLabel(range.to)}` : `${shortDate(range.from)} – ${shortDate(minS(range.to, today))}`}</span>
             <span>·</span>
             <span className={collectionOk ? "" : "text-red-700 font-medium"}>
               data {relTime(data.lastUpdate)} ({collectedOk}/{conns.length} networks read)
