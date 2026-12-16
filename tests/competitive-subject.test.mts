@@ -48,4 +48,17 @@ assert.ok(s1.startsWith("Social by Gershon.AI - Enzymicals AG - Competitive repo
 // Same name as client and person → shown once.
 const s2 = competitiveSubjectLine(base, "Dr. David Liese", "Dr. David Liese");
 assert.equal(s2.split("Dr. David Liese").length - 1, 1);
-console.log("ok: competitive subject 9/9");
+// v4.97.3 regression (2026-12-12): company mirrored as non-CLIENT type or archived must still win over the person-named workspace.
+const cases: Array<[string, string, string, string]> = [
+  ["Thierry Zeitoun", "Urban Factory", "INTERNAL", "ACTIVE"],
+  ["Amos Lee", "Meteor Biotech", "PROSPECT", "ACTIVE"],
+  ["Dr. David Liese", "Enzymicals AG", "CLIENT", "ARCHIVED"],
+  ["Vincent Puard", "MAbSilico", "PARTNER", "ACTIVE"],
+];
+for (const [person, company, clientType, status] of cases) {
+  const picked = pickWorkspaceCompany([{ id: "c1", name: company, clientType, status }, { id: "r1", name: "Rival", clientType: "COMPETITION", status: "ACTIVE" }], ["competitors:c1"], person);
+  assert.equal(picked, company);
+  const s = competitiveSubjectLine(base, picked, person);
+  assert.ok(s.startsWith(`Social by Gershon.AI - ${company} - Competitive report - `) && s.includes(` · ${person} · Dec 4, 2026`), s);
+}
+console.log("ok: competitive subject 13/13");
