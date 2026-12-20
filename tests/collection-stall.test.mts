@@ -104,6 +104,19 @@ t("X 429 + last background run said 'Not signed in to TWITTER' -> says so", () =
   assert.match(v.reason, /^collector browser not signed in to X/);
 });
 
+t("v4.98.1: an X skip is not named when a LinkedIn read failed (VALOS 2026-12-16)", () => {
+  const fresh = iso("2026-12-08T15:00:00Z");
+  const old = iso("2026-12-04T14:09:00Z");
+  const v = judgeUnit(
+    unit([
+      co({ name: "VALOS", clientType: "INTERNAL", lastReadAt: old, lastError: "Skipped — no working X / Twitter credentials in Settings" }),
+      co({ name: "IDDI", lastReadAt: old, lastError: "posts are on the page but none could be read (LinkedIn layout changed again) — no date line in: Feed post | IDDI | ·" }),
+    ], { heartbeatLastAt: fresh }),
+    { now, hours: 24, mirrorSyncAt: fresh, gershonLastReadAt: fresh },
+  );
+  assert.match(v.reason, /reads fail: posts are on the page but none could be read/);
+});
+
 t("stuck queued job is reported first", () => {
   const v = judgeUnit(unit([co({ name: "Altavia", clientType: "INTERNAL" })], { heartbeatLastAt: iso("2026-12-08T17:00:00Z"), stuckJob: { requestedAt: iso("2026-12-08T01:00:00Z"), status: "queued" } }), { now, hours: 24, mirrorSyncAt: null, gershonLastReadAt: null });
   assert.match(v.reason, /collection job stuck \(queued since 2026-12-08 01:00 UTC\)/);

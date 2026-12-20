@@ -104,5 +104,19 @@ ok(r.posts.find((p) => /Hello from Ecoprod/.test(p.postTextSnippet)), "plain pos
 r = await run(page([new El("div", { children: [t("Feed post"), ctrl("X Co"), t("X Co"), t("no date here")] })]));
 ok(r.posts.length === 0 && /none could be read .* — no date line in: .*X Co \| no date here/.test(r.error || ""), "error carries the first card's lines (" + r.error + ")");
 
+// 6. 0.29.2: date line written with a middle dot (Valos' competitors, Dec 2026).
+r = await run(page([new El("div", { children: [t("Feed post"), ctrl("IDDI"), t("IDDI"), t("·"), t("Follow"), t("2,310 followers"), t("1w · Edited ·"), t("Biostatistics webinar on Jan 14"), t("9"), t("2 comments")] })]));
+ok(r.posts.length === 1 && /webinar on Jan 14/.test(r.posts[0].postTextSnippet), "middle-dot date line read (" + (r.error || r.posts.length) + ")");
+ok(r.posts[0] && Date.now() - Date.parse(r.posts[0].publishedAtUtc) > 6 * 86400000, "middle-dot date parsed (1w)");
+ok(r.posts[0] && r.posts[0].likeCount === 9 && r.posts[0].commentCount === 2, "counts still read on the middle-dot layout");
+
+// 7. 0.29.2: date alone on its line, the dot on the next one.
+r = await run(page([new El("div", { children: [t("Feed post"), ctrl("Rho Inc."), t("RHO Inc."), t("·"), t("Follow"), t("5d"), t("·"), t("Edited"), t("Our team at SCDM")] })]));
+ok(r.posts.length === 1 && r.posts[0].postTextSnippet === "Our team at SCDM", "date alone on its line: body starts after the dot and Edited (" + (r.posts[0] && r.posts[0].postTextSnippet) + ")");
+
+// 8. Numbers and follower lines are never taken for a date.
+r = await run(page([new El("div", { children: [t("Feed post"), ctrl("Y Co"), t("Y Co"), t("1,204 followers"), t("12"), t("3 comments")] })]));
+ok(r.posts.length === 0, "follower count and bare numbers are not dates");
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

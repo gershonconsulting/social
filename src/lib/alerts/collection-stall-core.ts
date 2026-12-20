@@ -188,7 +188,11 @@ export function stallReason(
     const v = lastAgent?.version ? ` (extension ${lastAgent.version})` : "";
     return `Chrome collector offline since ${shortDate(lastRun)}${v}`;
   }
-  const err = ownStale.find((c) => c.lastError)?.lastError;
+  // v4.98.1: "Skipped — no working X / Twitter credentials" is a deliberate skip, not a
+  // failed read. VALOS (2026-12-16) was blamed on it while 9 of its companies failed on
+  // LinkedIn's layout: name a real read error first.
+  const errs = ownStale.map((c) => c.lastError).filter((e): e is string => !!e);
+  const err = errs.find((e) => !isSkippedX(e)) ?? errs[0];
   // v4.96.3: an X 429 here comes from the server-side backup (Daily Sync), never from the
   // Chrome collector: any collector read of that X page (posts or error) overwrites it. So
   // it still standing means the collector did not open the X page at all, which in practice
@@ -204,6 +208,11 @@ export function stallReason(
   // to LinkedIn, so the run stops at "all cookie captures failed" before any upload).
   const who = lastAgent ? ` (${lastAgent.label || "browser"}${lastAgent.version ? `, extension ${lastAgent.version}` : ""})` : "";
   return `collector online${who} but sent nothing for ${ownStale.length} companies — check LinkedIn is signed in on that browser`;
+}
+
+/** The deliberate skip when a workspace has no X session (not a failed read). */
+export function isSkippedX(error: string): boolean {
+  return /^Skipped\b.*\b(X|Twitter)\b/i.test(error);
 }
 
 /** The server-side X fetch's rate-limit text (adapters/twitter.ts). */
