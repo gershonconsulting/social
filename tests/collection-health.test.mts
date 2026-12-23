@@ -8,6 +8,7 @@ ok(isBrowserSideError("tabs.update failed: No tab with id: 542203786."), "closed
 ok(isBrowserSideError("executeScript: Frame with ID 0 was removed."), "removed frame is browser-side");
 ok(isBrowserSideError("executeScript: Cannot access contents of the page. Extension manifest must request permission to access the respective host."), "unscriptable page is browser-side");
 ok(!isBrowserSideError("posts are on the page but none could be read (LinkedIn layout changed again)"), "layout change is NOT browser-side");
+ok(isBrowserSideError("the page did not finish loading its posts within 3 min (skipped, will retry next run)") && !countsForLinkedInAlarm("the page did not finish loading its posts within 3 min (skipped, will retry next run)"), "a page that never answered is browser-side, not a LinkedIn change");
 ok(!isBrowserSideError(null), "no error is not browser-side");
 ok(countsForLinkedInAlarm(null), "success counts");
 ok(countsForLinkedInAlarm("no posts found on the page (it may not have loaded)"), "empty page counts");

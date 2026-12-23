@@ -1,6 +1,16 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-20
+Last updated: 2026-12-23
+
+## v4.98.2 / extension 0.29.3 — Health "no scan" = no READ; collector tab renewed (2026-12-23)
+- Juliana 12-23: Health "no scan for 2d / 5d / 14d" (Gershon, Urban Factory, Altavia) while Flexidesktop collectors run; Social red strips for Gershon, Altavia, Amphasys.
+- Cause Health: /api/matrix-stats used max(SocialPost.importedAt), set only on a post's FIRST import, so pages read daily but quiet looked unscanned.
+- ✅ `src/lib/matrix/last-read.ts` `watchFreshness`: last = newest of last real read (POST_SYNC, not failed, itemsProcessed>0, same rule as the stall alert), the mirror source's read, newest import. tests/matrix-last-read.test.mts (6).
+- Cause Altavia/Amphasys (inferred from the alerts, not seen on the Flexis): every company "did not finish loading its posts within 3 min" from 12-21/22, while short manual runs read all pages (Altavia 12-22 07:04-07:06 UTC). Chrome slows pages hidden 5+ min to one timer per minute; the scraper scrolls on a 1 s timer in a minimized window's reused tab.
+- ✅ ext 0.29.3 sync-core.js: new collection tab when the tab is older than 4 min, of unknown age, or after a timeout (old tab closed). tests/tab-reopen.test.mjs +8.
+- ✅ Scrape timeout is browser-side: no more "LinkedIn has most likely changed its pages" strip for it (collection-health-errors.ts).
+- Gershon: collector read nothing since 12-21 17:03 UTC (stall alert); its computer was shut down for two weeks on 12-21 (likely host). ❌ Needs a collector on a computer that stays on.
+- ❌ Flexidesktops must load 0.29.3 (download on social.gershon.ai). ❌ Live check of 0.29.3 on a Flexi not done.
 
 ## v4.98.1 / extension 0.29.2 — LinkedIn middle-dot date line (2026-12-16)
 - Stall alert VALOS 12-16 21:51 UTC: 14 of 14 companies not read since Dec 5-15; 9 failed with "posts are on the page but none could be read — no date line in: Feed post | <Company> | · | F…". WALLIX (Gershon workspace) same since Dec 14. 6 units stalled, 9 healthy (run 49913712394).
