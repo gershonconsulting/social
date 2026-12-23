@@ -2,6 +2,8 @@ name: Publishing sweep
 
 # Every 15 minutes: confirm scheduled LinkedIn / X posts went out, mark
 # missed or failed ones, email once per problem. Idempotent.
+# Backup only: GitHub runs this every 3-10 h in practice. The regular 15-minute check on
+# weekdays comes from the Cloudflare Worker gershon-social-cron (cron-worker/).
 on:
   schedule:
     - cron: '*/15 * * * *'

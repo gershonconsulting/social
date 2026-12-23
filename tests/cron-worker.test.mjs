@@ -4,7 +4,7 @@
 // Run: node tests/cron-worker.test.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import worker, { SCHEDULE, BASE, REPORT_DIGEST, pathsFor, callEndpoint, runSchedule } from '../cron-worker/worker.mjs'
+import worker, { SCHEDULE, BASE, REPORT_DIGEST, PUBLISH_SWEEP, pathsFor, callEndpoint, runSchedule } from '../cron-worker/worker.mjs'
 
 let passed = 0
 const t = async (name, fn) => { await fn(); passed++; console.log('ok -', name) }
@@ -103,4 +103,17 @@ await t('report digest: Mon-Fri morning + evening, own key, never CRON_SECRET', 
   assert.equal(r2.ok, false); assert.equal(m2.calls.length, 0)
 })
 
-console.log(`cron-worker.test: ${passed}/9 passed`)
+await t('publish sweep: every 15 min on weekdays, same URL and secret as publish-sweep.yml', async () => {
+  const cron = '*/15 11-23 * * MON-FRI'
+  assert.deepEqual(pathsFor(cron), [PUBLISH_SWEEP])
+  const gh = readFileSync(new URL('../.github/workflows/publish-sweep.yml', import.meta.url), 'utf8')
+  assert.ok(gh.includes(`"${PUBLISH_SWEEP}"`) && gh.includes('secrets.CF_CRON_SECRET'))
+  const m = mock([200]); quiet()
+  const [r] = await runSchedule(cron, env, { fetchImpl: m.impl, sleep }); loud()
+  assert.equal(r.ok, true); assert.equal(m.calls.length, 1)
+  assert.equal(m.calls[0].url, 'https://publish.gershon.ai/api/cron/publish-sweep')
+  assert.equal(m.calls[0].init.method, 'POST')
+  assert.equal(m.calls[0].init.headers.Authorization, 'Bearer s3cret')
+})
+
+console.log(`cron-worker.test: ${passed}/10 passed`)
