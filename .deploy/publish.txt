@@ -50,3 +50,4 @@ Last deploy request for publish.gershon.ai (gershonconsulting/publish@main)
 2026-12-10T12:25Z v0.39.0 3 pictures per post (AI + real + own), client upload, validator in post log, PR #66 (publish@27562ea) - by Claude, Olivier "All ok for 1 to 10" 2026-12-10
 2026-12-21T16:05Z v0.40.0 no content for companies we stopped working with, PR #72 (publish@408e431) - by Claude, Olivier "ship it" 2026-12-21
 2026-12-23T23:15Z v0.40.1 posts shared through Approvals never stay in Draft, PR #74 (publish@dfb37c1) - by Claude, Olivier "Ship it" 2026-12-23
+2026-12-23T23:19Z v0.41.0 messages to the client under each post, client replies, PR #73 (publish@5c8d23c) - by Claude, Olivier "Mettre en ligne" 2026-12-23
