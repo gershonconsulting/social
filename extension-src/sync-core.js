@@ -134,6 +134,7 @@ async function attemptLinkedInAutoLogin(tabId, runLog) {
 async function captureOne(p, origin, runLog) {
   runLog.push({ at: Date.now(), step: p.name + ":open-tab", detail: { url: p.url } });
   const tab = await chrome.tabs.create({ url: p.url, active: false });
+  const openedAt = Date.now();
   const settleMs = 7000;
   await new Promise(function (r) { setTimeout(r, settleMs); });
   const cookies = {};
@@ -234,7 +235,7 @@ async function captureOne(p, origin, runLog) {
   lastCapture[p.name] = { at: Date.now(), cookieCount: Object.keys(cookies).length };
   await chrome.storage.local.set({ lastCapture: lastCapture });
   runLog.push({ at: Date.now(), step: p.name + ":capture-OK", detail: { cookieCount: Object.keys(cookies).length } });
-  return { ok: true, cookieCount: Object.keys(cookies).length, tabId: tab.id };
+  return { ok: true, cookieCount: Object.keys(cookies).length, tabId: tab.id, openedAt: openedAt };
 }
 
 async function fetchClients(origin) {
@@ -527,18 +528,48 @@ function fetchWithTimeout(url, init) {
   });
 }
 
+// 0.29.3: a fresh collection tab every few minutes. Chrome slows a page that
+// has been hidden for 5 minutes or more to one timer wake-up per MINUTE (the
+// collection window is minimized, so its tab is always hidden). The scraper
+// scrolls with a 1-second timer, so on a tab older than 5 minutes it needs 7+
+// minutes and hits the 3-minute limit: Altavia (18 companies) and Amphasys
+// (13) got "the page did not finish loading its posts within 3 min" for every
+// company from 2026-12-21, while short runs right after a manual "Collect"
+// still read every page. A new tab starts its hidden clock at zero.
+const TAB_MAX_AGE_MS = 4 * 60000;
+
+async function renewTab(holder, runLog, label, why) {
+  const old = holder.tabId;
+  try {
+    const fresh = await chrome.tabs.create({ url: "about:blank", active: false });
+    holder.tabId = fresh.id;
+    holder.openedAt = Date.now();
+    runLog.push({ at: Date.now(), step: label + ":tab-renewed", detail: { oldTabId: old, newTabId: fresh.id, why: why } });
+    if (old != null && old !== fresh.id) { try { await chrome.tabs.remove(old); } catch (e) {} }
+  } catch (e) {
+    runLog.push({ at: Date.now(), step: label + ":tab-renew-failed", detail: { error: ((e && e.message) || String(e)).slice(0, 120) } });
+  }
+}
+self.gxTabMaxAgeMs = TAB_MAX_AGE_MS;
+
 async function scrapeKeepingTab(holder, targetUrl, scrapeFunc, runLog, label, passes) {
+  if (!holder.openedAt || Date.now() - holder.openedAt > TAB_MAX_AGE_MS) {
+    await renewTab(holder, runLog, label, holder.openedAt ? "age" : "unknown-age");
+  }
   let r = await navigateAndScrape(holder.tabId, targetUrl, scrapeFunc, runLog, label, passes);
   if (r && self.gxTabGone(r.error)) {
     try {
       const fresh = await chrome.tabs.create({ url: "about:blank", active: false });
       runLog.push({ at: Date.now(), step: label + ":tab-reopened", detail: { oldTabId: holder.tabId, newTabId: fresh.id, error: String(r.error).slice(0, 120) } });
       holder.tabId = fresh.id;
+      holder.openedAt = Date.now();
       r = await navigateAndScrape(holder.tabId, targetUrl, scrapeFunc, runLog, label, passes);
     } catch (e) {
       runLog.push({ at: Date.now(), step: label + ":tab-reopen-failed", detail: { error: ((e && e.message) || String(e)).slice(0, 120) } });
     }
   }
+  // 0.29.3: a page that timed out leaves a stuck tab; the next company gets a new one.
+  if (r && r.timedOut) holder.openedAt = 0;
   return r;
 }
 
@@ -582,7 +613,7 @@ async function navigateAndScrape(tabId, targetUrl, scrapeFunc, runLog, label, pa
       // Leave the stuck page so its script stops; the next company navigates anyway.
       try { await chrome.tabs.update(tabId, { url: "about:blank" }); } catch (e) {}
       runLog.push({ at: Date.now(), step: label + ":scrape-timeout", detail: { ms: limit } });
-      return { posts: [], error: "the page did not finish loading its posts within " + Math.round(limit / 60000) + " min (skipped, will retry next run)" };
+      return { posts: [], timedOut: true, error: "the page did not finish loading its posts within " + Math.round(limit / 60000) + " min (skipped, will retry next run)" };
     }
     const result = (exec && exec[0] && exec[0].result) || { posts: [], error: "no scrape result" };
     runLog.push({
