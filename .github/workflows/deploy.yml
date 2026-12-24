@@ -24,6 +24,14 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      # Gate: a type error or a failing test stops the deploy here, before the
+      # schema push and before anything reaches Cloudflare.
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Tests
+        run: npm test
+
       # Skipped when the pushed commit message contains [skip-db-push]: code-only
       # changes must not touch the shared Neon schema (spec section 9).
       - name: Push Prisma schema to database
