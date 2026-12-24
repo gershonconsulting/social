@@ -1,6 +1,14 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
+
+## v4.98.3 — Next.js security upgrade + tests gate the deploy (2026-12-24)
+- ✅ next / eslint-config-next 15.0.3 -> 15.5.31, next-auth 4.24.11 -> 4.24.15, plus plain `npm audit fix`. No schema change, no extension change.
+- `overrides`: @cloudflare/next-on-pages caps Next at 15.5.2; the override lets the CI's `npm ci` accept 15.5.31.
+- wrangler pinned to 4.81.1 (already the locked version): newer 4.x refuses Node 20, which the deploy uses.
+- ✅ deploy.yml: typecheck + `npm test` run before the schema push and the deploy. dashboard-scope and report-settings tests added to `npm test`.
+- Checked on Node 20 from a clean copy: npm ci, tsc, npm test, next-on-pages build; served locally: /dashboard -> /login, /api/clients 401 without a session and with a forged one, /login renders.
+- ❌ Merge title must keep [skip-db-push]. ❌ Left: jspdf 2 -> 4 and jspdf-autotable 3 -> 5 (major), build-tool advisories with no fix.
 
 ## v4.98.2 / extension 0.29.3 — Health "no scan" = no READ; collector tab renewed (2026-12-23)
 - Juliana 12-23: Health "no scan for 2d / 5d / 14d" (Gershon, Urban Factory, Altavia) while Flexidesktop collectors run; Social red strips for Gershon, Altavia, Amphasys.
