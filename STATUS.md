@@ -2,6 +2,11 @@
 
 Last updated: 2026-12-25
 
+## v4.100.1 — Company names in client report subjects (2026-12-25)
+- ✅ Two weekly reports went out under a person ("Steven Renata", "Alexandre Rouleau"): Kiwa Digital and Altavia's second contact were missing from the client list in `src/lib/email/ga-subject.ts`. Added, and the report now looks the name up there when the workspace or its company row is named after the contact.
+- ✅ No weekly competitive report for an ended client (Enzymicals AG still got one on Dec 25): same ended list as the stall alert.
+- ❌ The client list is copied in 10 repos; a new client must be added in each. See the 2026-12-25 projects report.
+
 ## v4.100.0 — Weekly reports go out on Mondays (2026-12-25)
 - Olivier: "Let's move them to Mondays, all reports from social."
 - ✅ Client Competitive reports, client pack (renamed "Weekly client pack") and the weekly posting alert: Monday, for the calendar week that just ended (Mon-Sun). Daily brief and monthly reports unchanged.
