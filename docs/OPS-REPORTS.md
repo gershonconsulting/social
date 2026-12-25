@@ -33,7 +33,7 @@ Olivier, 2026-11-04: "The social competitive report is a great tool. We should h
 | Before | After |
 |---|---|
 | 5 daily emails (Collection, Posting, Competitive, Intelligence→sales@, Digest) | 1 **Daily brief** (POST /api/report/daily) to all their recipients, alerts banner on top |
-| 3 Friday emails × every client | 1 **Friday client pack** (rows + 3 report links per client) |
+| 3 Friday emails × every client | 1 **weekly client pack**, Mondays since v4.100.0 (rows + 3 report links per client) |
 | 8 monthly category emails | 1 monthly email, every PDF attached |
 | Weekly + monthly posting alert → social@ | off by default (Social Tracking covers them) |
 | LinkedIn signed-out email (Gershon workspace) | banner in the Daily brief |
@@ -41,9 +41,13 @@ Olivier, 2026-11-04: "The social competitive report is a great tool. We should h
 Switch: Setting `report_bundling` = `off` restores every separate email; `?separate=1` on a POST does it for one run.
 Code: `src/lib/reports/bundle/{combine,mode,daily-brief,friday-pack}.ts`. Test: `tests/bundle.test.mts`.
 
-### Weekly e-mails (v4.99.0)
+### Weekly e-mails (v4.99.0, Mondays since v4.100.0)
 
-`src/lib/reports/weekly/`: `kit.ts` (look + content rules), `pack-data.ts` + `pack-email.ts` (Friday client pack),
+Every weekly report goes out on Monday (New York) for the calendar week that just ended, Mon–Sun:
+client workspaces' Competitive report with the 11:41 UTC brief, the client pack from `friday-reports.yml`
+(13:17 UTC; the Tuesday digest sends it if that run failed), the weekly posting alert (off by default).
+
+`src/lib/reports/weekly/`: `kit.ts` (look + content rules), `pack-data.ts` + `pack-email.ts` (weekly client pack),
 `client-data.ts` + `client-email.ts` (client workspaces' weekly Competitive report). Test: `tests/weekly-emails.test.mts`.
 
 - Grade = planned days with a post sent through Publish / the client's weekly target: 100% A, 80% B, 60% C, less D, none F.

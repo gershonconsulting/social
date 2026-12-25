@@ -174,7 +174,7 @@ export async function sendOps(opts: { kinds?: OpsKind[]; force?: boolean; to?: s
       out.push({ kind, sent: false, error: e instanceof Error ? e.message : String(e) });
     }
   }
-  // v4.80.0: client workspaces get their Competitive report WEEKLY (Fridays ET), not daily.
+  // v4.80.0: client workspaces get their Competitive report WEEKLY (Mondays ET), not daily.
   // A forced send (manual re-run) still goes out any day.
   if (opts.workspaces !== false && (!opts.kinds || opts.kinds.includes("competitive")) && (opts.force || isClientReportDay())) {
     let list: Array<{ id: string; name: string; to: string[] }> = [];
@@ -222,9 +222,9 @@ export async function sendWorkspaceCompetitive(orgId: string, opts: { force?: bo
   const primary = await primaryOrgId();
   const w = (await competitiveWorkspaces(primary)).find((x) => x.id === orgId);
   if (!w) return [{ kind: "competitive", sent: false, error: "workspace has no competitor/partner or no admin to send to" }];
-  // v4.80.0: weekly — outside Friday (ET) only a forced send goes out.
+  // v4.80.0: weekly — outside Monday (ET) only a forced send goes out.
   if (!opts.force && !isClientReportDay()) {
-    return [{ kind: "competitive", subject: "", to: "", sent: false, skipped: "client reports are weekly (Fridays ET)" }];
+    return [{ kind: "competitive", subject: "", to: "", sent: false, skipped: "client reports are weekly (Mondays ET)" }];
   }
   // v4.77.0 — Olivier 2026-11-10: "Do not send the reports to clients yet, we need to
   // review them". While the hold is on (default), a client workspace's report goes to

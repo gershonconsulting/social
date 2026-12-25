@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
       const brief = await sendDailyBrief({ force, to });
       let workspaces: unknown = null;
       try {
-        workspaces = await sendOps({ force, to, primary: false }); // client workspaces' Friday Competitive (review hold unchanged)
+        workspaces = await sendOps({ force, to, primary: false }); // client workspaces' Monday Competitive (review hold unchanged)
       } catch (e) {
         workspaces = { error: e instanceof Error ? e.message : String(e) };
       }

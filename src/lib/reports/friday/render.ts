@@ -31,7 +31,7 @@ function shell(kind: FridayKind, d: FridayData, body: string): string {
 <div style="max-width:680px;margin:0 auto;background:#ffffff;">
   <div style="height:4px;background:${RED};line-height:4px;font-size:0;">&nbsp;</div>
   <div style="padding:20px 24px 16px;border-bottom:1px solid ${BORDER};">
-    <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:${RED};font-weight:700;">Social.gershon.ai · Friday report · for review</div>
+    <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:${RED};font-weight:700;">Social.gershon.ai · Weekly report · for review</div>
     <div style="font-size:22px;font-weight:800;margin-top:4px;">${esc(d.client.name)} — ${TYPE[kind]}</div>
     <div style="font-size:13px;color:#4b5563;margin-top:4px;">Week of ${esc(d.weekLabel)} (ET) · compared with the week before</div>
     <div style="font-size:12px;margin-top:10px;">Also this week: ${others}</div>

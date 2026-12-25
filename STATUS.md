@@ -2,6 +2,11 @@
 
 Last updated: 2026-12-25
 
+## v4.100.0 — Weekly reports go out on Mondays (2026-12-25)
+- Olivier: "Let's move them to Mondays, all reports from social."
+- ✅ Client Competitive reports, client pack (renamed "Weekly client pack") and the weekly posting alert: Monday, for the calendar week that just ended (Mon-Sun). Daily brief and monthly reports unchanged.
+- First Monday = 2026-12-28, week Dec 21-27. No pack on Friday Dec 25, so Dec 18-20 is in no client pack.
+
 ## v4.99.0 — The two weekly e-mails, new content and design (2026-12-25)
 - Olivier: "We can do much better in term of content and design for the weekly emails."
 - ✅ Friday client pack: problems first, campaigns graded on their own weekly target (Publish posts only), scoreboard, then per client the next step, best post and best competitor post. Failed scheduled posts show with their reason; unread pages are never shown as quiet; ended and duplicate clients are left out.

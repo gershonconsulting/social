@@ -2,14 +2,14 @@ name: Posting Alert (weekly + monthly)
 
 # "Tell me when the content did not go out as planned."
 #
-#   Fridays 21:00 UTC = 17:00 ET  -> the working week that just closed
+#   Mondays 13:00 UTC = 8:00 ET (EST) -> the working week that closed on Friday
 #   1st of the month 21:00 UTC    -> the month that just closed
 #
 # The endpoint is silent when every campaign company hit every planned day,
 # and idempotent on the period key, so extra runs are harmless.
 on:
   schedule:
-    - cron: '0 21 * * 5'
+    - cron: '0 13 * * 1'
     - cron: '0 21 1 * *'
   workflow_dispatch:
     inputs:
