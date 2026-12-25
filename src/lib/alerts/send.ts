@@ -112,19 +112,14 @@ export async function sendPostingAlert(opts: {
  * Which alerts are due right now, given the clock. Used by both the dedicated
  * cron and the daily-digest fallback so the "when" lives in one place.
  *
- * - week  : MONDAY (2026-12-08: weekly reports move to Mondays, Fridays are credit-poor),
- *           covering the working week that closed the Friday before. Until the workflow cron
- *           is moved to Monday (.github/workflows/posting-alert.yml, '0 21 * * 5' -> '0 13 * * 1')
- *           Friday from 20:00 UTC and the weekend stay due too, so the report never stops;
- *           a follow-up PR removes them once the cron is on Monday (weekPeriod() gives the
- *           same period key on every one of these days, so nothing is ever sent twice).
+ * - week  : Monday, for the working week that closed the Friday before. The Monday digest
+ *           asks too, so a late or dropped GitHub run changes nothing (same period key).
  * - month : the 1st of the month, for the month that just closed.
  */
 export function dueAlerts(now = new Date()): PeriodKind[] {
   const due: PeriodKind[] = [];
   const dow = now.getUTCDay();
-  const hour = now.getUTCHours();
-  if (dow === 1 || (dow === 5 && hour >= 20) || dow === 6 || dow === 0) due.push("week");
+  if (dow === 1) due.push("week");
   if (now.getUTCDate() === 1) due.push("month");
   return due;
 }

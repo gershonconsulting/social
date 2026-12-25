@@ -1,5 +1,5 @@
 /**
- * Friday client pack (v4.82.0) — ONE email per Friday instead of 3 per client (42 for 14 clients).
+ * Weekly client pack (v4.82.0; Mondays since v4.100.0) — ONE email per week instead of 3 per client (42 for 14 clients).
  *
  * friday-reports.yml still POSTs /api/report/friday?client=<id> once per client
  * (one Worker request each, so the subrequest budget is per client). Each call
@@ -58,7 +58,7 @@ async function sendPack(day: string, s: Stored, opts: { force?: boolean; to?: st
   const w = fridayWeekFor(day);
   const week = { from: w.weekFrom, to: w.weekTo, label: weekLabelOf(w) };
   const html = fridayPackHtml({ week, entries, site: SITE });
-  const subject = gaSubject("Social", "All clients", "Friday client pack", packHighlights(entries, week));
+  const subject = gaSubject("Social", "All clients", "Weekly client pack", packHighlights(entries, week));
   const r = await sendResend(apiKey, withAuditBcc({ from: withGcName(process.env.OPS_REPORT_FROM || OPS_FROM), to, subject, html }), {
     idempotencyKey: opts.force || opts.to ? undefined : `social-friday-pack-${day}`,
     label: "friday-pack",
@@ -112,6 +112,6 @@ export async function stageFridayClient(orgId: string, clientId: string, opts: {
 export async function flushFridayPack(opts: { force?: boolean; to?: string; onlyIfLate?: boolean } = {}): Promise<PackResult> {
   const day = fridayReportDay();
   const s = await read(day);
-  if (opts.onlyIfLate && etDayKey(0) === day) return { day, staged: Object.keys(s.entries).length, expected: 0, sent: false, skipped: "report Friday not over yet" };
+  if (opts.onlyIfLate && etDayKey(0) === day) return { day, staged: Object.keys(s.entries).length, expected: 0, sent: false, skipped: "report day not over yet" };
   return sendPack(day, s, opts);
 }

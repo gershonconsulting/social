@@ -1,6 +1,6 @@
 /**
  * The look and the content rules shared by the two WEEKLY e-mails (v4.99.0):
- *   - the Friday client pack (./pack-email.ts, Gershon only)
+ *   - the weekly client pack (./pack-email.ts, Gershon only)
  *   - each client's weekly Competitive report (./client-email.ts, reviewed, then forwarded to the client)
  *
  * Olivier, 2026-12-25: "We can do much better in term of content and design for the weekly emails."

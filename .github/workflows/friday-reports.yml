@@ -1,33 +1,25 @@
-name: Friday client reports
+name: Weekly client pack
 
-# v4.78.0 — Olivier, 2026-11-13: three reports per client every Friday
-# (Company, Competitive, Intelligence), built and sent by the app itself
-# (/api/report/friday + Resend + Cloudflare Workers AI) — not by Claude.
+# v4.78.0 — Olivier, 2026-11-13: three reports per client every week (Company, Competitive,
+# Intelligence), built and sent by the app itself (/api/report/friday + Resend + Cloudflare
+# Workers AI) — not by Claude. One pack e-mail for all clients since v4.82.0.
+# v4.100.0 — Olivier, 2026-12-25: Mondays, for the calendar week that just ended (Mon–Sun).
 #
-# 19:00 UTC = 14:00 EST (15:00 during summer time).
-# The second line is a one-off catch-up run on Saturday 2026-11-14 at 14:00 EST;
-# the guard below makes it a no-op in any other year.
-# Each client is its own request (one AI call + three e-mails), so the run never
-# hits a Worker limit; the route is idempotent per client per day.
+# 13:17 UTC = 8:17 EST. GitHub often starts scheduled runs 4 to 15 h late, so it is set early
+# to still arrive on Monday; a run that slips to Tuesday reports the same week.
+# Each client is its own request (one AI call), so the run never hits a Worker limit;
+# the route sends one pack per report Monday.
 
 on:
   schedule:
-    - cron: '0 19 * * 5'
-    - cron: '0 19 14 11 *'
+    - cron: '17 13 * * 1'
   workflow_dispatch:
 
 jobs:
   send:
     runs-on: ubuntu-latest
     steps:
-      - name: Skip the one-off line outside 2026
-        id: guard
-        run: |
-          if [ "${{ github.event.schedule }}" = "0 19 14 11 *" ] && [ "$(date -u +%Y)" != "2026" ]; then
-            echo "skip=1" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Send the Friday pack, client by client
-        if: steps.guard.outputs.skip != '1'
+      - name: Send the weekly pack, client by client
         env:
           AUTH: "Bearer ${{ secrets.CF_CRON_SECRET }}"
           SITE: https://social.gershon.ai

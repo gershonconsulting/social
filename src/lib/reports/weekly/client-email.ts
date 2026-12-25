@@ -87,7 +87,7 @@ export function weeklyHighlights(d: ClientWeekly): string[] {
 
 function lead(d: ClientWeekly): string {
   const { active, posts, prev } = totals(d);
-  if (!d.rows.length) return "Send us the names of three or more competitors and this report will compare them with you every Friday.";
+  if (!d.rows.length) return "Send us the names of three or more competitors and this report will compare them with you every Monday.";
   if (!active.length) return `We follow ${plural(d.rows.length, "company", "companies")} for ${d.company}. None of them had a new post dated this week.`;
   // Where the client stands, on the number that shows the audience cared.
   const rank = d.own?.posts ? 1 + active.filter((r) => r.engagement > d.own!.engagement).length : 0;

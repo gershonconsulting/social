@@ -1,5 +1,5 @@
 /**
- * The Friday client pack (v4.99.0): every client's week in one e-mail, for Gershon.
+ * The weekly client pack (v4.99.0, sent on Mondays since v4.100.0): every client's week in one e-mail, for Gershon.
  * It answers, in this order: how did the week go, which clients need someone now,
  * how does each client compare, and what is the next thing to do for each of them.
  */
@@ -101,7 +101,7 @@ export function prepare(all: PackEntry[], weekFrom: string) {
   return { rows, attention, duplicates, ended, posted, total: entries.length };
 }
 
-/** Subject elements after "Friday client pack". */
+/** Subject elements after "Weekly client pack". */
 export function packHighlights(all: PackEntry[], week: { from: string; label: string }): string[] {
   const p = prepare(all, week.from);
   return [...(p.attention.length ? [`⚠ ${p.attention.length} to look at`] : []), `${p.posted} of ${p.total} clients posted`, `Week of ${week.label}`];
@@ -159,9 +159,9 @@ export function fridayPackHtml(o: { week: { from: string; to: string; label: str
   const lead = `${p.posted} of ${p.total} clients published ${plural(posts, "post")}, ${change(posts, prev)}.${star && star.engagement > 0 ? ` ${star.name.trim()} got the most reactions (${num(star.engagement)}).` : ""}`;
   const left = [...(p.ended.length ? [`${p.ended.join(", ")} (contract ended)`] : []), ...(p.duplicates.length ? [`an empty second record for ${p.duplicates.join(", ")}`] : [])];
   return weeklyPage({
-    title: `Friday client pack – ${o.week.label}`,
+    title: `Weekly client pack – ${o.week.label}`,
     preheader: p.attention.length ? `Look at ${p.attention.slice(0, 3).map((r) => r.e.name.trim()).join(", ")} first. ${lead}` : lead,
-    product: "Friday client pack",
+    product: "Weekly client pack",
     week: o.week.label,
     headline,
     lead,

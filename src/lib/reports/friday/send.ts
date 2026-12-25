@@ -7,9 +7,9 @@
  * so the pack goes to Gershon (Setting `friday_reports_to`, default
  * olivier@gershonconsulting.com), never to the client. Each e-mail is sent once
  * per client per REPORT FRIDAY (v4.78.5: Setting `friday_reports_sent` keyed on
- * the report Friday, not on the ET day the job ran, plus a Resend
+ * the report day, not on the ET day the job ran, plus a Resend
  * Idempotency-Key — see ./once.ts), so late crons, catch-up runs and retries are safe.
- * Scheduled by .github/workflows/friday-reports.yml (Fridays 14:00 ET).
+ * Scheduled by .github/workflows/friday-reports.yml (Mondays 8:17 ET).
  */
 import rawDb from "@/lib/db-raw";
 import { withAuditBcc } from "@/lib/mail-bcc";
