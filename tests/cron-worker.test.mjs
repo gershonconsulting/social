@@ -36,8 +36,8 @@ await t('crons -> same endpoints and times as the GitHub workflows', () => {
   const digest = readFileSync(new URL('../.github/workflows/daily-digest.yml', import.meta.url), 'utf8')
   assert.deepEqual(pathsFor('41 11 * * *'), ['/api/report/daily'])
   assert.deepEqual(pathsFor('43 12 * * *'), ['/api/digest/daily'])
-  assert.ok(brief.includes(BASE + '/api/report/daily') && brief.includes("cron: '41 11 * * *'"))
-  assert.ok(digest.includes(BASE + '/api/digest/daily') && digest.includes("cron: '43 12 * * *'"))
+  assert.ok(brief.includes(BASE + '/api/report/daily') && !/^\s*schedule:/m.test(brief) && /^\s*workflow_dispatch:/m.test(brief))
+  assert.ok(digest.includes(BASE + '/api/digest/daily') && !/^\s*schedule:/m.test(digest) && /^\s*workflow_dispatch:/m.test(digest))
   assert.deepEqual(pathsFor('0 6 * * *'), [])
 })
 
