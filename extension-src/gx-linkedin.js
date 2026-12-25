@@ -1,4 +1,4 @@
-// LinkedIn company-page reader for LinkedIn's new page layout. (extension 0.29.1)
+// LinkedIn company-page reader for LinkedIn's new page layout. (extension 0.29.4)
 //
 // 0.13.2 — WRONG OR DEAD LINKS ARE NAMED. A tracked company whose LinkedIn link
 // leads nowhere ("This page doesn't exist", /company/unavailable/) used to come
@@ -237,11 +237,37 @@ self.linkedinDomScraper = function (scrollPasses) {
       return "";
     }
     var lastMiss = null;
+    // 0.29.4: on a person's activity page LinkedIn now prints the author's
+    // headline (and "Visit my website") AFTER the date line, so it was stored
+    // as the start of every post. A line that opens two or more of the page's
+    // posts is that header, not post text. Company pages print no headline
+    // there and are left alone.
+    var ONPROFILE = /\/in\//.test(location.pathname);
+    function afterDate(lines, di) {
+      var s = di + 1;
+      while (s < lines.length && /^([•·∙⋅]|Edited|Follow|Following|Visible to anyone on or off LinkedIn)$/i.test(lines[s])) s++;
+      return s;
+    }
+    function profileHeaders(buttons) {
+      var seenLines = {}, out = {};
+      if (!ONPROFILE) return out;
+      for (var i = 0; i < buttons.length; i++) {
+        try {
+          var ls = linesOf(climbByHeading(buttons[i])), d = dateIndex(ls);
+          if (d < 0) continue;
+          var first = ls[afterDate(ls, d)];
+          if (first && first.length > 3) seenLines[first] = (seenLines[first] || 0) + 1;
+        } catch (_) {}
+      }
+      Object.keys(seenLines).forEach(function (k) { if (seenLines[k] > 1) out[k] = true; });
+      return out;
+    }
 
     function readNew() {
       var buttons = document.querySelectorAll(CTRL);
       var posts = [], seen = {}, pageUrl = location.origin + location.pathname;
       var v = vanity();
+      var headers = profileHeaders(buttons);
       for (var i = 0; i < buttons.length; i++) {
         try {
           var card = climbByHeading(buttons[i]);
@@ -256,10 +282,13 @@ self.linkedinDomScraper = function (scrollPasses) {
           }
           if (di < 0) { if (!lastMiss) lastMiss = "no date line in: " + lines.slice(0, 10).join(" | ").slice(0, 300); continue; }
           var publishedAt = dateOf(lines[di]);
-          var start = di + 1;
           // 0.29.2: skip what can follow the date: a lone dot, "Edited", the
           // visibility word, "Follow".
-          while (start < lines.length && /^([•·∙⋅]|Edited|Follow|Following|Visible to anyone on or off LinkedIn)$/i.test(lines[start])) start++;
+          var start = afterDate(lines, di);
+          if (start < lines.length && headers[lines[start]]) {
+            start++;
+            if (/^Visit my (website|store|blog|portfolio)$/i.test(lines[start] || "")) start++;
+          }
           var body = [];
           var tailNums = [];
           for (var q = start; q < lines.length; q++) {
@@ -300,7 +329,7 @@ self.linkedinDomScraper = function (scrollPasses) {
             likeCount: counts.likes || 0,
             commentCount: counts.comments || 0,
             shareCount: counts.reposts || 0,
-            rawPayload: { source: "extension-v0.29.2-sdui", dateText: lines[di].slice(0, 60), counts: counts }
+            rawPayload: { source: "extension-v0.29.4-sdui", dateText: lines[di].slice(0, 60), counts: counts }
           });
         } catch (_) {}
       }
@@ -352,6 +381,7 @@ self.linkedinDomScraper = function (scrollPasses) {
       return posts;
     }
 
+    var waits = 0;
     function harvest() {
       try {
         var posts = readNew();
@@ -376,6 +406,19 @@ self.linkedinDomScraper = function (scrollPasses) {
         var bodyText = (document.body && document.body.innerText || "");
         if (/no posts yet|hasn'?t posted/i.test(bodyText.slice(0, 4000))) {
           resolve({ posts: [], error: "no posts on this company page" });
+        } else if (/Feed post/.test(bodyText) && !document.querySelectorAll(CTRL).length) {
+          // 0.29.4: "Feed post" with no post menu is an ad. LinkedIn shows it
+          // before the company's posts have loaded, and alone on a page that
+          // has none (Arc Sustainability, Pilot500, Geometry — seen 2026-12-25).
+          // Wait for the posts, then say what is on the page; it used to be
+          // reported as "LinkedIn layout changed again".
+          if (waits < 10) {
+            waits++;
+            try { window.scrollBy(0, waits % 2 ? -600 : 1800); } catch (_) {}
+            setTimeout(harvest, 2000);
+            return;
+          }
+          resolve({ posts: [], error: "no posts found on the page (only an ad is shown: the page has no posts, or they did not load)" });
         } else if (/Feed post/.test(bodyText)) {
           // 0.29.1: say what the first unreadable card looked like, so the
           // daily report shows the cause instead of a guess.

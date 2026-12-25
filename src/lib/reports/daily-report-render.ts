@@ -195,7 +195,7 @@ export function renderDailyReportHtml(r: DailyReport): string {
             (e) => `
     <tr>
       <td style="padding:8px 12px;border-bottom:1px solid #fde2e2;background:#fef9f9;">
-        <div style="font-weight:600;font-size:13px;">${esc(e.clientName)} <span style="color:#b91c1c;font-weight:400;">· ${esc(PLATFORM_LABELS[e.platform] ?? e.platform)}</span></div>
+        <div style="font-weight:600;font-size:13px;">${esc(e.clientName)} <span style="color:#b91c1c;font-weight:400;">· ${esc(PLATFORM_LABELS[e.platform] ?? e.platform)}</span>${e.lastSyncAt ? ` <span style="color:#6b7280;font-weight:400;">· last tried ${esc(new Date(e.lastSyncAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }))}</span>` : ""}</div>
         <div style="font-size:12px;color:#7f1d1d;margin-top:3px;">${esc(e.error)}</div>
       </td>
     </tr>`,

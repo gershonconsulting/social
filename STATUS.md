@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-25
 
+## v4.100.2 / extension 0.29.4 — "layout changed" was an ad; headlines out of post text (2026-12-25)
+- "posts are on the page but none could be read" with no detail (Altavia, WALLIX, Arc Sustainability, Pilot500, Geometry, Canalchat…, extension 0.29.3): the only "Feed post" on the page is a LinkedIn ad. Checked live 12-25: Arc, Pilot500, Geometry have no posts at all; Altavia, WALLIX, and the profiles of WALLIX' CEO and Alexandre Rouleau show posts in a layout the reader knows, so there it was a feed not loaded yet.
+- ✅ Reader waits up to 20 s more for posts, then says "no posts found on the page (only an ad is shown…)".
+- ✅ Personal profiles: the headline LinkedIn prints after the date is no longer stored as post text. Ingest matches the cleaned text to the stored copy (`stored-post-match.ts`), so no duplicates.
+- ✅ PhiTech ended (Olivier 12-25): no stall alert, no weekly report. ✅ Daily brief shows "last tried" beside each connection error.
+- ❌ Collectors must load 0.29.4. ❌ GET /api/report/daily answers without sign-in (company names, errors): needs a decision.
+
 ## v4.100.1 — Company names in client report subjects (2026-12-25)
 - ✅ Two weekly reports went out under a person ("Steven Renata", "Alexandre Rouleau"): Kiwa Digital and Altavia's second contact were missing from the client list in `src/lib/email/ga-subject.ts`. Added, and the report now looks the name up there when the workspace or its company row is named after the contact.
 - ✅ No weekly competitive report for an ended client (Enzymicals AG still got one on Dec 25): same ended list as the stall alert.
