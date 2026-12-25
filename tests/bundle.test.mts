@@ -1,4 +1,4 @@
-// v4.82.0: report bundling — Daily brief, Friday pack, monthly categories in one email.
+// v4.82.0: report bundling — Daily brief, monthly categories in one email.
 // Run: npx tsx tests/bundle.test.mts
 import assert from "node:assert/strict";
 import * as C0 from "../src/lib/reports/bundle/combine.ts";
@@ -38,26 +38,5 @@ assert.equal(sub({ tail: "57 posts from 12 companies" }), "Social by Gershon.AI 
 assert.ok(sub({ collectionLevel: "critical" }).endsWith(" - Daily brief Nov 22 - ⚠ No collection"));
 assert.ok(sub({ extensionCritical: true }).endsWith(" - ⚠ Extension out of date"));
 assert.ok(sub({ alerts: 1 }).startsWith("Social by Gershon.AI - ") && sub({ alerts: 1 }).endsWith(" - ⚠ 1 alert"));
-
-// Friday pack: one row per client, 3 links each, sorted, quiet clients flagged.
-const data = (id: string, name: string, posts: number, comps = 2) => ({
-  client: { id, name, clientType: "CAMPAIGN" },
-  self: { postsWeek: posts, postsPrev: 3, engagementWeek: 40, mainTopic: "Product" },
-  competitors: Array.from({ length: comps }),
-  comparison: { rankByPosts: 2, gaps: [{ term: "ai" }, { term: "cloud" }, { term: "data" }, { term: "extra" }] },
-});
-const e1 = C.packEntryFrom(data("c1", "Wallix", 5), "https://social.gershon.ai");
-assert.equal(e1.links.company, "https://social.gershon.ai/api/report/friday?client=c1&kind=company");
-assert.equal(e1.links.intelligence, "https://social.gershon.ai/api/report/friday?client=c1&kind=intelligence");
-assert.equal(e1.rank, 2);
-assert.ok(e1.headline.includes("ai, cloud, data") && !e1.headline.includes("extra"));
-const e0 = C.packEntryFrom(data("c2", "Altavia", 0, 0), "https://social.gershon.ai");
-assert.equal(e0.rank, null);
-const pack = C.fridayPackHtml({ weekLabel: "Nov 13 – Nov 19", entries: [e1, e0], site: "https://social.gershon.ai" });
-assert.equal((pack.match(/Company report/g) || []).length, 2);
-assert.ok(pack.indexOf("Altavia") < pack.indexOf("Wallix"), "sorted by name");
-assert.ok(pack.includes("No post collected this week for: Altavia"));
-assert.ok(pack.includes("2 clients · 5 posts collected"));
-assert.ok(pack.includes("+2 vs last week"));
 
 console.log("bundle: all assertions passed");

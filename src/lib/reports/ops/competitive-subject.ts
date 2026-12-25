@@ -49,13 +49,13 @@ export function majorHighlights(r: HighlightInput): string[] {
 }
 
 /** The subject keeps the first 3 highlights so it stays readable in an inbox. */
-export function competitiveSubjectLine(r: HighlightInput, workspace?: string | null, person?: string | null): string {
+export function competitiveSubjectLine(r: HighlightInput, workspace?: string | null, person?: string | null, highlights?: string[]): string {
   const ws = (workspace || "").trim() || "Gershon Consulting";
   const who = (person || "").trim();
   // v4.94.1: never repeat the same name as CLIENT and as the person.
   const whoEl = who.toLowerCase() === ws.toLowerCase() ? "" : who;
-  const hl = majorHighlights(r).slice(0, 3);
-  if (r.level === "critical" && !hl[0].startsWith("⚠ ")) hl[0] = `⚠ ${hl[0]}`;
+  const hl = (highlights || majorHighlights(r)).slice(0, 3);
+  if (!highlights && r.level === "critical" && !hl[0].startsWith("⚠ ")) hl[0] = `⚠ ${hl[0]}`;
   // v4.92.0 standard: TOOL - CLIENT - What - Major elements (person + date move into the elements).
   return gaSubject("Social", ws, "Competitive report", [...hl, whoEl, subjectDate(r.dayKey)]);
 }
@@ -71,6 +71,14 @@ export function pickWorkspaceCompany(
   settingKeys: string[],
   workspaceName: string,
 ): string {
+  return pickWorkspaceCompanyRow(companies, settingKeys)?.name.trim() || workspaceName;
+}
+
+/** The same choice, as the row itself (null when the workspace has no company of its own). */
+export function pickWorkspaceCompanyRow<C extends { id: string; name: string; clientType: string; status?: string | null; archivedAt?: Date | string | null }>(
+  companies: C[],
+  settingKeys: string[],
+): C | null {
   // v4.97.3: the `competitors:<id>` setting names the workspace's own company whatever its clientType
   // (mirrors made as INTERNAL/PROSPECT/PARTNER, or archived after the campaign ended, were skipped
   // and the subject fell back to the person-named workspace: Urban Factory, Meteor Biotech, Enzymicals AG, MAbSilico).
@@ -79,11 +87,12 @@ export function pickWorkspaceCompany(
   const own = (c: { clientType: string }) => c.clientType === "CLIENT" || c.clientType === "COMPANY";
   const watched = (c: { clientType: string }) => c.clientType === "COMPETITION";
   const keyed = named.filter((c) => !watched(c) && settingKeys.includes(`competitors:${c.id}`));
-  const pick =
+  return (
     keyed.find((c) => live(c) && own(c)) ||
     keyed.find(live) ||
     keyed[0] ||
     named.find((c) => live(c) && own(c)) ||
-    named.find(own);
-  return pick?.name.trim() || workspaceName;
+    named.find(own) ||
+    null
+  );
 }

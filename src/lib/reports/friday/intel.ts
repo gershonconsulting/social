@@ -11,7 +11,7 @@ import { engagementOf, trend, type FPost } from "./analyze";
 import type { FridayData } from "./data";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const CACHE = "friday_intel:v1:";
+const CACHE = "friday_intel:v2:";
 
 export type Pillar = "Promote" | "Network" | "Engage";
 export type FridayIntel = {
@@ -41,6 +41,9 @@ Rules:
 - Use ONLY the data given. Never invent numbers, events or facts. If there is little data, say so and keep the lists short.
 - Every insight and action cites the data it comes from in "basedOn": numbers from the stats or post ids like "#3" ("<Company> — <what they posted> (#id)").
 - Actions are concrete and doable next week by Gershon's content team: a post to write (subject + angle), a comment to leave on a named post, a format to test, a topic to answer. No generic advice ("post more", "be consistent", "research the market").
+- Put the most useful action first. It opens with a verb and can be done as written: name the subject and the angle, or give the comment to leave.
+- Ignore greetings, holidays, work anniversaries and staff spotlights, even when they got the most reactions.
+- Never suggest partnering with, congratulating or sharing a direct competitor, and never name a competitor in the client's own post.
 - "pillar": Promote = the client's own posts, Network = connections/partners/events, Engage = comments and reactions on others' posts.
 - "watch": competitor moves worth following (named company + the signal).
 - Write in English for a US business reader. Short sentences.

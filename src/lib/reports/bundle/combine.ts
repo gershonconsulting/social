@@ -4,7 +4,8 @@
  *
  *   • Daily brief    — Collection + Posting + Competitive + Intelligence + Digest
  *                      in ONE email (alerts as a banner on top).
- *   • Friday pack    — the 3 reports × every client in ONE email (was 42).
+ *   • Friday pack    — the 3 reports × every client in ONE email (was 42); its
+ *                      layout lives in ../weekly/pack-email.ts since v4.99.0.
  *   • Monthly        — the category PDFs in ONE email (was 8).
  *
  * This file is pure (no DB / network) so tests/bundle.test.mts runs it as is.
@@ -88,75 +89,4 @@ export function dailyBriefSubject(opts: { day: string; workspace: string; collec
   if (opts.extensionCritical) return gaSubject("Social", opts.workspace, what, ["⚠ Extension out of date", opts.tail]);
   if (opts.alerts > 0) return gaSubject("Social", opts.workspace, what, [`⚠ ${opts.alerts} ${opts.alerts === 1 ? "alert" : "alerts"}`, opts.tail]);
   return gaSubject("Social", opts.workspace, what, [opts.tail]);
-}
-
-/** Friday pack: one row per client with its three report links. */
-export type PackEntry = {
-  clientId: string;
-  name: string;
-  type: string;
-  posts: number;
-  postsPrev: number;
-  engagement: number;
-  competitors: number;
-  rank: number | null;
-  headline: string;
-  links: { company: string; competitive: string; intelligence: string };
-};
-
-export function packEntryHtml(e: PackEntry): string {
-  const delta = e.posts - e.postsPrev;
-  const trend = delta === 0 ? "same as last week" : `${delta > 0 ? "+" : ""}${delta} vs last week`;
-  const rank = e.rank && e.competitors ? ` · rank #${e.rank} of ${e.competitors + 1} on posts` : "";
-  const btn = (href: string, label: string) =>
-    `<a href="${escHtml(href)}" style="display:inline-block;margin:4px 6px 0 0;padding:6px 10px;border:1px solid ${RED};border-radius:6px;color:${RED};font-size:12px;font-weight:700;text-decoration:none;">${label}</a>`;
-  return `<div style="margin:0 0 12px;padding:12px 14px;border:1px solid ${BORDER};border-radius:8px;">
-<div style="font-size:15px;font-weight:800;">${escHtml(e.name)} <span style="font-size:11px;font-weight:600;color:${GREY};">${escHtml(e.type)}</span></div>
-<div style="font-size:13px;color:${INK};margin:4px 0;">${e.posts} posts (${trend}) · ${e.engagement} engagement · ${e.competitors} competitor${e.competitors === 1 ? "" : "s"} watched${rank}</div>
-${e.headline ? `<div style="font-size:13px;color:${GREY};margin:4px 0;">${escHtml(e.headline)}</div>` : ""}
-<div>${btn(e.links.company, "Company report")}${btn(e.links.competitive, "Competitive report")}${btn(e.links.intelligence, "Intelligence report")}</div>
-</div>`;
-}
-
-export function fridayPackHtml(opts: { weekLabel: string; entries: PackEntry[]; site: string }): string {
-  const entries = [...opts.entries].sort((a, b) => a.name.localeCompare(b.name));
-  const total = entries.reduce((n, e) => n + e.posts, 0);
-  const quiet = entries.filter((e) => e.posts === 0).map((e) => e.name);
-  const alerts: Alert[] = quiet.length ? [{ level: "warn", text: `No post collected this week for: ${quiet.join(", ")}` }] : [];
-  return combineEmail({
-    title: `Friday client pack — week of ${opts.weekLabel}`,
-    subtitle: `${entries.length} clients · ${total} posts collected · for review before anything goes to a client`,
-    alerts,
-    sections: [{ id: "clients", title: "Clients", html: entries.map(packEntryHtml).join("\n") }],
-    footer: `Each button opens the full report on ${escHtml(opts.site.replace(/^https?:\/\//, ""))} (sign-in needed). Replaces the 3 separate emails per client.`,
-  });
-}
-
-/** Build a pack row from a client's Friday data (pure: only the fields it reads). */
-export function packEntryFrom(
-  d: {
-    client: { id: string; name: string; clientType: string };
-    self: { postsWeek: number; postsPrev: number; engagementWeek: number; mainTopic: string | null };
-    competitors: unknown[];
-    comparison: { rankByPosts: number; gaps: Array<{ term: string }> };
-  },
-  site: string,
-): PackEntry {
-  const base = `${site}/api/report/friday?client=${encodeURIComponent(d.client.id)}&kind=`;
-  const bits: string[] = [];
-  if (d.self.mainTopic) bits.push(`Main topic: ${d.self.mainTopic}`);
-  const gaps = d.comparison.gaps.slice(0, 3).map((g) => g.term);
-  if (gaps.length) bits.push(`Competitors talk about, the client does not: ${gaps.join(", ")}`);
-  return {
-    clientId: d.client.id,
-    name: d.client.name,
-    type: d.client.clientType,
-    posts: d.self.postsWeek,
-    postsPrev: d.self.postsPrev,
-    engagement: d.self.engagementWeek,
-    competitors: d.competitors.length,
-    rank: d.competitors.length ? d.comparison.rankByPosts : null,
-    headline: bits.join(" · "),
-    links: { company: `${base}company`, competitive: `${base}competitive`, intelligence: `${base}intelligence` },
-  };
 }
