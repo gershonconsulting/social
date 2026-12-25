@@ -1,8 +1,7 @@
 name: Daily Digest Email
 on:
-  schedule:
-    # 13:00 UTC = 09:00 ET — sends every morning
-    - cron: '43 12 * * *'   # off the hour (11-30 fix)
+  # Timer lives in Cloudflare (Worker gershon-social-cron, cron-worker/wrangler.toml). GitHub's schedule
+  # ran hours late and could send first. Run button kept.
   workflow_dispatch:
 
 jobs:
