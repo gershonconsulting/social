@@ -99,9 +99,10 @@ export type StallUnit = {
  * all activities and the campaign officially ended that day, yet the hourly
  * alert kept emailing report@ about it. Nothing is deleted: the client and its
  * data stay as they are; only this internal email is skipped.
+ * PhiTech (client 245): ended, confirmed by Olivier on 2026-12-25.
  * Extra names can be added with env COLLECTION_STALL_MUTE (comma-separated).
  */
-export const ENDED_CLIENTS: readonly string[] = ["Enzymicals"];
+export const ENDED_CLIENTS: readonly string[] = ["Enzymicals", "PhiTech"];
 
 function norm(s: string): string {
   return s

@@ -7,6 +7,7 @@ import { recordIngestRun } from "@/lib/extension/heartbeat";
 import { recordExtSeen } from "@/lib/extension/seen";
 import { dbForOrg } from "@/lib/scoped-db";
 import { resolveExtensionCaller } from "@/lib/extension-auth";
+import { storedPostFinder } from "@/lib/collect/stored-post-match";
 import { recordLinkedInResults, countsForLinkedInAlarm } from "@/lib/collection-health";
 import { recordExtensionSyncLog } from "@/lib/extension/sync-log";
 
@@ -205,15 +206,10 @@ export async function POST(req: NextRequest) {
             orderBy: { publishedAtUtc: "desc" },
             take: 1500,
           });
-          const norm = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").trim().slice(0, 60).toLowerCase();
-          const byText = new Map<string, string>();
-          for (const e of existing) {
-            const k = norm(e.postTextSnippet);
-            if (k.length >= 20 && !byText.has(k)) byText.set(k, e.externalPostId);
-          }
+          const find = storedPostFinder(existing);
           for (const p of posts) {
             if (!(p.externalPostId ?? "").startsWith("lih-")) continue;
-            const known = byText.get(norm(p.postTextSnippet));
+            const known = find(p.postTextSnippet);
             if (known) p.externalPostId = known;
           }
         } catch {}

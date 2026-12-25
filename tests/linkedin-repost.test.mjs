@@ -67,11 +67,11 @@ function page(cards) {
 }
 
 const code = fs.readFileSync("extension-src/gx-linkedin.js", "utf8");
-async function run(body) {
+async function run(body, path = "/company/arc-sustainability/posts/") {
   const ctx = {
     console, Date, Math, Object, Array, String, JSON, parseInt, parseFloat, Promise, decodeURIComponent,
     setTimeout: (f) => setTimeout(f, 0), setInterval: (f) => setInterval(f, 1), clearInterval,
-    location: { href: "https://www.linkedin.com/company/arc-sustainability/posts/", pathname: "/company/arc-sustainability/posts/", origin: "https://www.linkedin.com" },
+    location: { href: "https://www.linkedin.com" + path, pathname: path, origin: "https://www.linkedin.com" },
     window: { scrollBy() {} },
     document: { body, title: "Arc Sustainability | LinkedIn", querySelector: (s) => body.querySelector(s), querySelectorAll: (s) => body.querySelectorAll(s) },
   };
@@ -117,6 +117,26 @@ ok(r.posts.length === 1 && r.posts[0].postTextSnippet === "Our team at SCDM", "d
 // 8. Numbers and follower lines are never taken for a date.
 r = await run(page([new El("div", { children: [t("Feed post"), ctrl("Y Co"), t("Y Co"), t("1,204 followers"), t("12"), t("3 comments")] })]));
 ok(r.posts.length === 0, "follower count and bare numbers are not dates");
+
+// 9. 0.29.4: an ad alone (page without posts) is not "layout changed".
+r = await run(page([ad]));
+ok(r.posts.length === 0 && /^no posts found on the page \(only an ad/.test(r.error || ""), "ad-only page is named as such (" + r.error + ")");
+
+// 10. 0.29.4: the ad shows first, the posts load later: they are read.
+{
+  const feed = page([ad]);
+  setTimeout(() => feed.children[1].append(plainPost("Altavia", "1w", "Loaded late")), 6);
+  r = await run(feed);
+  ok(r.posts.length === 1 && /Loaded late/.test(r.posts[0].postTextSnippet), "posts that load after the ad are read (" + (r.error || r.posts.length) + ")");
+}
+
+// 11. 0.29.4: personal profile, headline after the date (WALLIX' CEO, seen live 2026-12-25).
+const personal = (date, body, site) => new El("div", { children: [t("Feed post"), ctrl("Jean-Noël de GALZAIN"), t("Jean-Noël de GALZAIN"), t(date), t("·"), t("Founder & CEO at WALLIX Group | Identity and Access Management"), ...(site ? [t("Visit my website")] : []), t(body)] });
+const inPath = "/in/jndegalzain-cybersecurity/recent-activity/all/";
+r = await run(page([personal("1w", "Le livre blanc sur la confiance", true), personal("2w", "Merci au Forum INCYBER", true)]), inPath);
+ok(r.posts.length === 2 && r.posts[0].postTextSnippet === "Le livre blanc sur la confiance" && r.posts[1].postTextSnippet === "Merci au Forum INCYBER", "headline and website link are not post text (" + r.posts.map((p) => p.postTextSnippet).join(" / ") + ")");
+r = await run(page([plainPost("Ecoprod", "1d", "We are hiring"), new El("div", { children: [t("Feed post"), ctrl("Ecoprod"), t("Ecoprod"), t("3d •"), t("We are hiring"), t("A second role is open")] })]));
+ok(r.posts.length === 2 && r.posts.every((p) => /We are hiring/.test(p.postTextSnippet)), "company pages: a repeated first line stays in the text");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
