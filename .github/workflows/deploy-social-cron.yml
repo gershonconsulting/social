@@ -6,6 +6,7 @@ name: Deploy Social daily brief cron Worker
 # Crons (UTC, see cron-worker/wrangler.toml): "41 11 * * *" -> POST social.gershon.ai/api/report/daily
 #                                             "43 12 * * *" -> POST social.gershon.ai/api/digest/daily
 # Mon-Fri 11:43 / 22:47 UTC -> POST report.gershoncrm.com/api/digest?mode=morning|evening (report app digest).
+# Mon-Fri every 15 min, 11-23 UTC -> POST publish.gershon.ai/api/cron/publish-sweep (failed-post alerts).
 # Secret binding CRON_SECRET = CF_CRON_SECRET (the same value daily-digest.yml already sends as Bearer
 # to social.gershon.ai). Same route as deploy-socialtracking-cron.yml. Both endpoints are idempotent per ET day.
 # Trigger: push to the default branch touching cron-worker/ or this file, push to branch deploy-cron/social, or manual.

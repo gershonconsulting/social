@@ -10,6 +10,11 @@ Last updated: 2026-12-24
 - Checked on Node 20 from a clean copy: npm ci, tsc, npm test, next-on-pages build; served locally: /dashboard -> /login, /api/clients 401 without a session and with a forged one, /login renders.
 - ❌ Merge title must keep [skip-db-push]. ❌ Left: jspdf 2 -> 4 and jspdf-autotable 3 -> 5 (major), build-tool advisories with no fix.
 
+## Cloudflare cron: Publish check every 15 min on weekdays (2026-12-23)
+- Why: publish-sweep.yml ("every 15 min") really ran every 3-10 h on Dec 17-23, so failed-post alerts (Publish PUB-219) and direct-connection posts waited for it.
+- ✅ Worker gershon-social-cron also POSTs publish.gershon.ai/api/cron/publish-sweep, Mon-Fri 11:00-23:45 UTC; GitHub schedule kept as backup. Tests 10/10, wrangler dry run OK.
+- ❌ Merge = deploy (Olivier's OK), then check two runs 15 min apart.
+
 ## v4.98.2 / extension 0.29.3 — Health "no scan" = no READ; collector tab renewed (2026-12-23)
 - Juliana 12-23: Health "no scan for 2d / 5d / 14d" (Gershon, Urban Factory, Altavia) while Flexidesktop collectors run; Social red strips for Gershon, Altavia, Amphasys.
 - Cause Health: /api/matrix-stats used max(SocialPost.importedAt), set only on a post's FIRST import, so pages read daily but quiet looked unscanned.

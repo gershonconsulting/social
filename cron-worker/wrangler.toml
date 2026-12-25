@@ -9,7 +9,7 @@ workers_dev = false
 
 [triggers]
 # Must match the keys of SCHEDULE in worker.mjs exactly.
-crons = ["41 11 * * *", "43 12 * * *", "43 11 * * MON-FRI", "47 22 * * MON-FRI"]
+crons = ["41 11 * * *", "43 12 * * *", "43 11 * * MON-FRI", "47 22 * * MON-FRI", "*/15 11-23 * * MON-FRI"]
 
 # Secrets (not in git): CRON_SECRET = same value as the gershoncrm-social Pages project's CRON_SECRET.
 #                      REPORT_DIGEST_KEY = DIGEST_CRON_KEY on the gershoncrm-report Pages project (random, set by

@@ -23,18 +23,26 @@ export const BASE = "https://social.gershon.ai";
 // gershoncrm-report Pages project), never with CRON_SECRET. Idempotent per mode + New York day.
 export const REPORT_DIGEST = "https://report.gershoncrm.com/api/digest";
 
+// publish.gershon.ai's publishing check: posts what is due through the connected accounts, marks the posts that
+// did not go out and emails social@ at once (PUB-219). Its GitHub schedule (publish-sweep.yml, "every 15 min")
+// really ran every 3-10 h on Dec 17-23, 2026. Same secret as BASE (CF_CRON_SECRET). Safe to run twice: a post is
+// claimed atomically and each failure is emailed once.
+export const PUBLISH_SWEEP = "https://publish.gershon.ai/api/cron/publish-sweep";
+
 // Cloudflare cron string (as written in wrangler.toml) -> endpoints to POST.
 export const SCHEDULE = {
   "41 11 * * *": ["/api/report/daily"], // 11:41 UTC, same as daily-report.yml: the Daily brief
   "43 12 * * *": ["/api/digest/daily"], // 12:43 UTC, same as daily-digest.yml: fallback (sends the brief if still unsent) + Friday pack flush
   "43 11 * * MON-FRI": [REPORT_DIGEST + "?mode=morning"], // 6:43 AM ET (EST): report app "Morning summary" (was Claude task #28)
   "47 22 * * MON-FRI": [REPORT_DIGEST + "?mode=evening"], // 5:47 PM ET (EST): report app "What to test" (was Claude task #40)
+  "*/15 11-23 * * MON-FRI": [PUBLISH_SWEEP], // every 15 min, 6:00 AM-6:45 PM ET (EST) / 7:00 AM-7:45 PM (EDT); no weekend posts, and nights stay off so the Neon database can sleep
 };
 
 // Which URL and which secret a schedule entry uses: absolute report-digest URLs use REPORT_DIGEST_KEY,
 // social paths use CRON_SECRET on BASE.
 export function target(path, env, base = BASE) {
   if (String(path).startsWith(REPORT_DIGEST)) return { url: path, key: env && env.REPORT_DIGEST_KEY, keyName: "REPORT_DIGEST_KEY" };
+  if (path === PUBLISH_SWEEP) return { url: path, key: env && env.CRON_SECRET, keyName: "CRON_SECRET" };
   return { url: base + path, key: env && env.CRON_SECRET, keyName: "CRON_SECRET" };
 }
 
@@ -92,6 +100,6 @@ export default {
   },
   // No manual trigger over HTTP on purpose: use the GitHub "Run workflow" button for that.
   async fetch() {
-    return new Response("GC report schedule: 11:41 UTC POST " + BASE + "/api/report/daily, 12:43 UTC POST " + BASE + "/api/digest/daily, Mon-Fri 11:43 + 22:47 UTC POST " + REPORT_DIGEST, { status: 200 });
+    return new Response("GC report schedule: 11:41 UTC POST " + BASE + "/api/report/daily, 12:43 UTC POST " + BASE + "/api/digest/daily, Mon-Fri 11:43 + 22:47 UTC POST " + REPORT_DIGEST + ", Mon-Fri every 15 min 11-23 UTC POST " + PUBLISH_SWEEP, { status: 200 });
   },
 };
