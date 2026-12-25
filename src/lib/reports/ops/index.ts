@@ -7,7 +7,13 @@ import { primaryOrgId } from "../monthly/data";
 import { linkAltaviaCompetitors } from "@/lib/workspaces/link-altavia-competitors";
 import { buildPostingReport, renderPosting, postingSubject } from "./posting";
 import { buildCompetitiveReport, renderCompetitive, competitiveSubject } from "./competitive";
-import { pickWorkspaceCompany } from "./competitive-subject";
+import { pickWorkspaceCompanyRow } from "./competitive-subject";
+import { clientWeeklyHtml, weeklyHighlights, type ClientWeekly } from "../weekly/client-email";
+import { clientWeeklyFrom } from "../weekly/client-data";
+import { lastReads } from "@/lib/matrix/last-read-db";
+import { etDayKey } from "../et-days";
+import { etDate } from "@/lib/promote/published";
+import { addDays } from "../friday/once";
 import { buildIntelligenceReport, renderIntelligence, intelligenceSubject, INTEL_TO } from "./intelligence";
 import { deliver, SITE, WORKSPACE_FROM, type DeliveryResult, type OpsKind } from "./shell";
 import { cardsEmailHtml, resultsEmailHtml } from "@/lib/actions/render";
@@ -51,7 +57,7 @@ async function workspacePerson(orgId: string): Promise<string | undefined> {
 }
 
 /** v4.94.1: a client workspace's own company name (CLIENT part of the competitive subject). */
-async function workspaceCompany(orgId: string, fallback: string): Promise<string> {
+async function workspaceCompany(orgId: string, fallback: string): Promise<{ id: string | null; name: string }> {
   try {
     const [cs, st] = await Promise.all([
       rawDb.client.findMany({
@@ -61,13 +67,26 @@ async function workspaceCompany(orgId: string, fallback: string): Promise<string
       }),
       rawDb.orgSetting.findMany({ where: { organizationId: orgId, key: { startsWith: "competitors:" } }, select: { key: true } }),
     ]);
-    return pickWorkspaceCompany(cs, st.map((x) => x.key), fallback);
+    const row = pickWorkspaceCompanyRow(cs, st.map((x) => x.key));
+    return { id: row?.id || null, name: row?.name.trim() || fallback };
   } catch {
-    return fallback;
+    return { id: null, name: fallback };
   }
 }
 
-export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: boolean; actionLinks?: boolean } = {}): Promise<Built> {
+/** The client's own week next to its competitors'. Null when its pages were not read, so we never print a false zero. */
+async function ownWeek(clientId: string | null, week: { from: string; to: string }, reads: Map<string, string>): Promise<ClientWeekly["own"]> {
+  if (!clientId) return null;
+  const rows = await rawDb.socialPost.findMany({
+    where: { clientId, publishedDateLocal: { gte: addDays(week.from, -7), lte: week.to } },
+    select: { publishedDateLocal: true, likeCount: true, commentCount: true, shareCount: true },
+  });
+  const now = rows.filter((p) => p.publishedDateLocal >= week.from);
+  if (!now.length && (reads.get(clientId) || "") < week.from) return null;
+  return { posts: now.length, postsPrev: rows.length - now.length, engagement: now.reduce((n, p) => n + p.likeCount + p.commentCount + p.shareCount, 0) };
+}
+
+export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: boolean; actionLinks?: boolean; reviewFor?: string } = {}): Promise<Built> {
   // v4.70.0 review: the public (no-session) preview must never carry signed Done/Dismiss links.
   const withLinks = opts.actionLinks !== false;
   const org = orgId || (await primaryOrgId());
@@ -90,8 +109,24 @@ export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: 
   const intel = await buildIntelligenceReport(org, opts).catch(() => null);
   const r = intel?.competitive || (await buildCompetitiveReport(org));
   const isPrimary = intel?.isPrimary ?? org === (await primaryOrgId());
+  if (!isPrimary) {
+    // v4.99.0: a client workspace's weekly report has its own layout, written to be forwarded to the client.
+    const own = await workspaceCompany(org, ws);
+    const person = (await workspacePerson(org)) || (ws !== own.name ? ws : undefined);
+    const week = { from: etDayKey(7), to: etDayKey(1) };
+    const reads = await lastReads([...r.rows.map((c) => c.id), ...(own.id ? [own.id] : [])])
+      .then((m) => new Map(Array.from(m, ([id, d]) => [id, etDate(d)])));
+    const weekly = clientWeeklyFrom({ company: own.name, report: r, week, intel: intel?.intel || null, ai: !!intel?.source.ai, own: await ownWeek(own.id, week, reads).catch(() => null), reads });
+    return {
+      kind,
+      dayKey: r.dayKey,
+      subject: competitiveSubject(r, own.name, person, weeklyHighlights(weekly)),
+      html: clientWeeklyHtml(weekly, opts.reviewFor ? { review: { to: opts.reviewFor } } : {}),
+      data: r,
+    };
+  }
   // v4.91.0: no action buttons; a client workspace's e-mail links only to source posts.
-  const cardsHtml = intel?.cards.length ? await cardsEmailHtml(org, intel.cards, 9, { buttons: false, sourceOnly: !isPrimary }).catch(() => "") : "";
+  const cardsHtml = intel?.cards.length ? await cardsEmailHtml(org, intel.cards, 9, { buttons: false, sourceOnly: false }).catch(() => "") : "";
   const resultsHtml = await buildResults(org).then(resultsEmailHtml).catch(() => "");
   const html = renderCompetitive(r, {
     actions: intel?.intel.actions,
@@ -100,10 +135,7 @@ export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: 
     ownName: intel?.ownName,
     isPrimary,
   });
-  const company = isPrimary ? ws : await workspaceCompany(org, ws);
-  // The person: the workspace's admin, else the workspace name when that differs from the company.
-  const person = isPrimary ? undefined : (await workspacePerson(org)) || (ws !== company ? ws : undefined);
-  return { kind, dayKey: r.dayKey, subject: competitiveSubject(r, company, person), html, data: r };
+  return { kind, dayKey: r.dayKey, subject: competitiveSubject(r, ws), html, data: r };
 }
 
 /**
@@ -194,15 +226,14 @@ export async function sendWorkspaceCompetitive(orgId: string, opts: { force?: bo
   if (!opts.force && !isClientReportDay()) {
     return [{ kind: "competitive", subject: "", to: "", sent: false, skipped: "client reports are weekly (Fridays ET)" }];
   }
-  const b = await buildOps("competitive", w.id);
   // v4.77.0 — Olivier 2026-11-10: "Do not send the reports to clients yet, we need to
   // review them". While the hold is on (default), a client workspace's report goes to
   // report@ for review, never to the client's admins.
-  if (!opts.to && (await clientReportsHeld())) {
-    // v4.91.0: subject stays clean (standard 2026-12-01); the hold note goes at the top of the body.
-    const note = `<div style="max-width:680px;margin:0 auto;padding:10px 24px;background:#fef3c7;color:#92400e;font-family:Arial,Helvetica,sans-serif;font-size:12px;">Held for review — not sent to the client. Would go to ${w.to.map((x) => x.replace(/[<>&"]/g, "")).join(", ")}.</div>`;
-    const html = b.html.replace(/<body([^>]*)>/, `<body$1>${note}`);
-    return [await deliver("competitive", b.dayKey, b.subject, html, { force: opts.force, to: CLIENT_REVIEW_TO, sentKey: `competitive-review:${w.id}:${b.dayKey}`, from: WORKSPACE_FROM })];
+  const held = !opts.to && (await clientReportsHeld());
+  // v4.91.0: subject stays clean (standard 2026-12-01); the review note goes at the top of the body.
+  const b = await buildOps("competitive", w.id, held ? { reviewFor: w.to.join(", ") } : {});
+  if (held) {
+    return [await deliver("competitive", b.dayKey, b.subject, b.html, { force: opts.force, to: CLIENT_REVIEW_TO, sentKey: `competitive-review:${w.id}:${b.dayKey}`, from: WORKSPACE_FROM })];
   }
   return [await deliver("competitive", b.dayKey, b.subject, b.html, { force: opts.force, to: opts.to || w.to.join(","), sentKey: `competitive:${w.id}:${b.dayKey}`, from: WORKSPACE_FROM })];
 }

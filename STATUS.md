@@ -1,6 +1,14 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
+
+## v4.99.0 — The two weekly e-mails, new content and design (2026-12-25)
+- Olivier: "We can do much better in term of content and design for the weekly emails."
+- ✅ Friday client pack: problems first, campaigns graded on their own weekly target (Publish posts only), scoreboard, then per client the next step, best post and best competitor post. Failed scheduled posts show with their reason; unread pages are never shown as quiet; ended and duplicate clients are left out.
+- ✅ Client weekly Competitive report (client workspaces): the finding, up to 3 actions each built on a real post, a table with the client's own row, posts worth reading. No collection figures; gaps appear only in the review box. Still held for review, still no link into Social.
+- "Up 9150%" came from counting collected posts; both e-mails now compare posts by publication date.
+- Code `src/lib/reports/weekly/*`, tests/weekly-emails.test.mts. No schema change. Gershon's Daily brief unchanged.
+- ❌ Merge title must keep [skip-db-push]. ❌ Links open the company page when the collector stored no post id. ❌ New AI wording not seen on a live run.
 
 ## v4.98.3 — Next.js security upgrade + tests gate the deploy (2026-12-24)
 - ✅ next / eslint-config-next 15.0.3 -> 15.5.31, next-auth 4.24.11 -> 4.24.15, plus plain `npm audit fix`. No schema change, no extension change.

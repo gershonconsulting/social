@@ -83,6 +83,8 @@ export type CompanyRow = {
   collectedWeek: number;
   collectedPrevWeek: number;
   publishedWeek: number;
+  /** Posts published the week before (v4.99.0). */
+  publishedPrevWeek: number;
   lastPostKey: string | null;
   mainTopic: string | null;
   engagementWeek: number;
@@ -103,6 +105,8 @@ export type CompetitiveReport = {
     hashtags: Array<{ term: string; count: number }>;
     keywords: Array<{ term: string; count: number }>;
     topPosts: Array<{ company: string; kind: Kind; date: string; text: string; engagement: number; url: string | null; platform: string }>;
+    /** The 40 posts with the most engagement: the weekly client report picks from these. */
+    ranked: CompetitiveReport["week"]["topPosts"];
   };
   rows: CompanyRow[];
   silent: CompanyRow[];
@@ -215,18 +219,20 @@ export async function buildCompetitiveReport(orgId: string, now = new Date()): P
   const topics = Array.from(topicCount.entries())
     .sort((a, b) => b[1] - a[1])
     .map(([label, count]) => ({ label, count, share: pub.length ? Math.round((count / pub.length) * 100) : 0 }));
-  const topPosts = [...pub]
+  const ranked = [...pub]
     .sort((a, b) => eng(b) - eng(a))
-    .slice(0, 5)
+    .slice(0, 40)
     .map((p) => ({
       company: byId.get(p.clientId)?.name || "?",
       kind: kindOf(p.clientId),
       date: p.publishedDateLocal,
-      text: (p.postTextSnippet || "").slice(0, 220),
+      text: (p.postTextSnippet || "").slice(0, 300),
       engagement: eng(p),
       url: p.postUrl,
       platform: p.platform === "TWITTER" ? "X" : "LinkedIn",
     }));
+
+  const topPosts = ranked.slice(0, 5).map((p) => ({ ...p, text: p.text.slice(0, 220) }));
 
   const lastBy = new Map(lastPosts.map((p) => [p.clientId, p.publishedDateLocal]));
   const rows: CompanyRow[] = clients.map((c) => {
@@ -242,6 +248,7 @@ export async function buildCompetitiveReport(orgId: string, now = new Date()): P
       collectedWeek: mine.filter((p) => p.createdAt >= week0).length,
       collectedPrevWeek: mine.filter((p) => p.createdAt >= week1 && p.createdAt < week0).length,
       publishedWeek: pubMine.length,
+      publishedPrevWeek: posts.filter((p) => p.clientId === c.id && p.publishedAtUtc >= week1 && p.publishedAtUtc < week0).length,
       lastPostKey: lastBy.get(c.id) ?? null,
       mainTopic: main,
       engagementWeek: pubMine.reduce((s, p) => s + eng(p), 0),
@@ -270,6 +277,7 @@ export async function buildCompetitiveReport(orgId: string, now = new Date()): P
       hashtags: top(tagCount, 10),
       keywords: top(wordCount, 15),
       topPosts,
+      ranked,
     },
     rows,
     silent,
@@ -455,6 +463,6 @@ export function renderCompetitive(r: CompetitiveReport, extra: CompetitiveExtra 
 }
 
 /** v4.91.0 — "Social by Gershon.ai — <Workspace> — <Person> — Competitive report — <Major highlights> — <date>". */
-export function competitiveSubject(r: CompetitiveReport, workspace?: string, person?: string): string {
-  return competitiveSubjectLine(r, workspace, person);
+export function competitiveSubject(r: CompetitiveReport, workspace?: string, person?: string, highlights?: string[]): string {
+  return competitiveSubjectLine(r, workspace, person, highlights);
 }

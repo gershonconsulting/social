@@ -43,6 +43,9 @@ export type CompanyStats = {
   likes: number;
   comments: number;
   shares: number;
+  /** Likes + comments + shares, unweighted (engagementWeek counts a comment twice and a share three times). */
+  interactions: number;
+  interactionsPrev: number;
   mediaShare: number;
   activeDays: number;
   topics: Array<{ label: string; count: number; share: number }>;
@@ -102,6 +105,8 @@ export function statsFor(company: { id: string; name: string; role: Role }, post
     likes: week.reduce((a, p) => a + p.likes, 0),
     comments: week.reduce((a, p) => a + p.comments, 0),
     shares: week.reduce((a, p) => a + p.shares, 0),
+    interactions: week.reduce((a, p) => a + p.likes + p.comments + p.shares, 0),
+    interactionsPrev: prev.reduce((a, p) => a + p.likes + p.comments + p.shares, 0),
     mediaShare: week.length ? Math.round((week.filter((p) => p.hasMedia).length / week.length) * 100) : 0,
     activeDays: new Set(week.map((p) => p.date)).size,
     topics,
