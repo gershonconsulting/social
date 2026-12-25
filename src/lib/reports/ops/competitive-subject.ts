@@ -5,7 +5,7 @@
  *   "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — <Major highlights> — <date>"
  * Highlights items are separated by " · "; a problem starts with "⚠ " (email subject standard).
  */
-import { gaSubject } from "../../email/ga-subject";
+import { companyNameFor, gaSubject } from "../../email/ga-subject";
 type Row = { name: string; collectedWeek: number; publishedWeek: number; collectedPrevWeek: number };
 export type HighlightInput = {
   dayKey: string;
@@ -71,7 +71,9 @@ export function pickWorkspaceCompany(
   settingKeys: string[],
   workspaceName: string,
 ): string {
-  return pickWorkspaceCompanyRow(companies, settingKeys)?.name.trim() || workspaceName;
+  // v4.100.1: a workspace, or its company row, can still be named after the contact
+  // ("Steven Renata", "Alexandre Rouleau"): the client list gives the company.
+  return companyNameFor(pickWorkspaceCompanyRow(companies, settingKeys)?.name.trim() || workspaceName);
 }
 
 /** The same choice, as the row itself (null when the workspace has no company of its own). */

@@ -7,7 +7,7 @@ import { primaryOrgId } from "../monthly/data";
 import { linkAltaviaCompetitors } from "@/lib/workspaces/link-altavia-competitors";
 import { buildPostingReport, renderPosting, postingSubject } from "./posting";
 import { buildCompetitiveReport, renderCompetitive, competitiveSubject } from "./competitive";
-import { pickWorkspaceCompanyRow } from "./competitive-subject";
+import { pickWorkspaceCompany, pickWorkspaceCompanyRow } from "./competitive-subject";
 import { clientWeeklyHtml, weeklyHighlights, type ClientWeekly } from "../weekly/client-email";
 import { clientWeeklyFrom } from "../weekly/client-data";
 import { lastReads } from "@/lib/matrix/last-read-db";
@@ -20,6 +20,8 @@ import { cardsEmailHtml, resultsEmailHtml } from "@/lib/actions/render";
 import { buildResults } from "@/lib/actions/results";
 import { workspaceLabel } from "../report-subject";
 import { isClientReportDay } from "./weekly";
+import { companyNameFor } from "@/lib/email/ga-subject";
+import { isMutedUnit, mutedNames } from "@/lib/alerts/collection-stall-core";
 
 // v4.65.0: "content" (Content Ready — approved posts waiting to publish) left
 // with publishing; Publish's own daily inventory email covers it.
@@ -67,10 +69,10 @@ async function workspaceCompany(orgId: string, fallback: string): Promise<{ id: 
       }),
       rawDb.orgSetting.findMany({ where: { organizationId: orgId, key: { startsWith: "competitors:" } }, select: { key: true } }),
     ]);
-    const row = pickWorkspaceCompanyRow(cs, st.map((x) => x.key));
-    return { id: row?.id || null, name: row?.name.trim() || fallback };
+    const keys = st.map((x) => x.key);
+    return { id: pickWorkspaceCompanyRow(cs, keys)?.id || null, name: pickWorkspaceCompany(cs, keys, fallback) };
   } catch {
-    return { id: null, name: fallback };
+    return { id: null, name: pickWorkspaceCompany([], [], fallback) };
   }
 }
 
@@ -147,8 +149,11 @@ export async function buildOps(kind: OpsKind, orgId?: string, opts: { refresh?: 
 export async function competitiveWorkspaces(primaryId: string): Promise<Array<{ id: string; name: string; to: string[] }>> {
   const orgs = await rawDb.organization.findMany({ where: { isPrimary: false }, select: { id: true, name: true } });
   const out: Array<{ id: string; name: string; to: string[] }> = [];
+  const ended = mutedNames(process.env.COLLECTION_STALL_MUTE);
   for (const o of orgs) {
     if (o.id === primaryId) continue;
+    // v4.100.1: no weekly report for a client whose campaign has ended (same list as the stall alert and the pack).
+    if (isMutedUnit({ client: companyNameFor(o.name), workspace: o.name }, ended)) continue;
     const [watched, admins] = await Promise.all([
       rawDb.client.count({ where: { organizationId: o.id, archivedAt: null, status: { not: "ARCHIVED" }, clientType: { in: ["COMPETITION", "PARTNER"] } } }),
       rawDb.user.findMany({ where: { organizationId: o.id, isActive: true, pendingApproval: false, role: "ADMIN" }, select: { email: true } }),
