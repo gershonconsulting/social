@@ -93,6 +93,36 @@ export type StallUnit = {
   };
 };
 
+/**
+ * v4.97.2 — clients whose campaign has ended get no "Data collection stopped"
+ * alert. Enzymicals AG (client 246): David Liese asked on 2026-12-01 to stop
+ * all activities and the campaign officially ended that day, yet the hourly
+ * alert kept emailing report@ about it. Nothing is deleted: the client and its
+ * data stay as they are; only this internal email is skipped.
+ * Extra names can be added with env COLLECTION_STALL_MUTE (comma-separated).
+ */
+export const ENDED_CLIENTS: readonly string[] = ["Enzymicals"];
+
+function norm(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function mutedNames(env?: string | null): string[] {
+  const extra = (env || "").split(",").map((x) => x.trim()).filter(Boolean);
+  return [...ENDED_CLIENTS, ...extra].map(norm).filter(Boolean);
+}
+
+/** True when the unit's client or workspace name is, or starts with, a muted name ("Enzymicals" mutes "Enzymicals AG"). */
+export function isMutedUnit(u: { client: string; workspace: string }, muted: string[]): boolean {
+  const names = [norm(u.client), norm(u.workspace)];
+  return muted.some((m) => names.some((n) => n === m || n.startsWith(m + " ")));
+}
+
 export type StallVerdict = {
   key: string;
   client: string;
@@ -158,7 +188,11 @@ export function stallReason(
     const v = lastAgent?.version ? ` (extension ${lastAgent.version})` : "";
     return `Chrome collector offline since ${shortDate(lastRun)}${v}`;
   }
-  const err = ownStale.find((c) => c.lastError)?.lastError;
+  // v4.98.1: "Skipped — no working X / Twitter credentials" is a deliberate skip, not a
+  // failed read. VALOS (2026-12-16) was blamed on it while 9 of its companies failed on
+  // LinkedIn's layout: name a real read error first.
+  const errs = ownStale.map((c) => c.lastError).filter((e): e is string => !!e);
+  const err = errs.find((e) => !isSkippedX(e)) ?? errs[0];
   // v4.96.3: an X 429 here comes from the server-side backup (Daily Sync), never from the
   // Chrome collector: any collector read of that X page (posts or error) overwrites it. So
   // it still standing means the collector did not open the X page at all, which in practice
@@ -174,6 +208,11 @@ export function stallReason(
   // to LinkedIn, so the run stops at "all cookie captures failed" before any upload).
   const who = lastAgent ? ` (${lastAgent.label || "browser"}${lastAgent.version ? `, extension ${lastAgent.version}` : ""})` : "";
   return `collector online${who} but sent nothing for ${ownStale.length} companies — check LinkedIn is signed in on that browser`;
+}
+
+/** The deliberate skip when a workspace has no X session (not a failed read). */
+export function isSkippedX(error: string): boolean {
+  return /^Skipped\b.*\b(X|Twitter)\b/i.test(error);
 }
 
 /** The server-side X fetch's rate-limit text (adapters/twitter.ts). */

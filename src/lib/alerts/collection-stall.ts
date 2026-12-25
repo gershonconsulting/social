@@ -23,7 +23,9 @@ import { etDayKey, isWeekendDayKey } from "@/lib/reports/et-days";
 import {
   DEFAULT_STALL_HOURS,
   alreadyAlerted,
+  isMutedUnit,
   judgeUnit,
+  mutedNames,
   shortDate,
   stallSubjectParts,
   type StallCompany,
@@ -215,7 +217,7 @@ export function stallEmailHtml(v: StallVerdict, hours: number): string {
 <b>Workspace:</b> ${esc(v.workspace)} · ${v.staleCompanies.length} of ${v.totalCompanies} companies not read</p>
 <table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3"><th style="padding:4px 8px;text-align:left">Company</th><th style="padding:4px 8px;text-align:left">Last read</th><th style="padding:4px 8px;text-align:left">Last error</th></tr>${rows}</table>
 <p><a href="${siteUrl()}/collected">Open Collected in Social</a> · <a href="${siteUrl()}/extension">Collector page</a></p>
-<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.96.3</p></div>`;
+<p style="color:#888;font-size:12px">One email per client per day · weekends not counted · Social collection-stall alert v4.97.2</p></div>`;
 }
 
 async function readSent(): Promise<Record<string, string>> {
@@ -240,18 +242,26 @@ export type StallRun = {
   mirrorSyncAt: string | null;
   stalled: Array<{ client: string; subject: string; sent: boolean; skipped?: string; error?: string }>;
   healthy: number;
+  /** v4.97.2: ended clients (campaign stopped) — never alerted. */
+  muted: string[];
 };
 
 export async function runStallAlerts(opts: { send: boolean }): Promise<StallRun> {
   const dayKey = etDayKey(0);
   const weekend = isWeekendDayKey(dayKey);
   const ev = await evaluate();
-  const out: StallRun = { dayKey, weekend, hours: ev.hours, mirrorSyncAt: ev.mirrorSyncAt, stalled: [], healthy: 0 };
+  const out: StallRun = { dayKey, weekend, hours: ev.hours, mirrorSyncAt: ev.mirrorSyncAt, stalled: [], healthy: 0, muted: [] };
   const sent = await readSent();
   const apiKey = process.env.RESEND_API_KEY;
   let dirty = false;
 
+  const muted = mutedNames(process.env.COLLECTION_STALL_MUTE);
+
   for (const v of ev.verdicts) {
+    if (isMutedUnit(v, muted)) {
+      out.muted.push(v.client);
+      continue;
+    }
     if (!v.stalled) {
       out.healthy++;
       continue;

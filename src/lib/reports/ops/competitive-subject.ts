@@ -5,7 +5,7 @@
  *   "Social by Gershon.ai — Meteor Biotech — Amos Lee — Competitive report — <Major highlights> — <date>"
  * Highlights items are separated by " · "; a problem starts with "⚠ " (email subject standard).
  */
-import { gaSubject } from "../../email/ga-subject";
+import { companyNameFor, gaSubject } from "../../email/ga-subject";
 type Row = { name: string; collectedWeek: number; publishedWeek: number; collectedPrevWeek: number };
 export type HighlightInput = {
   dayKey: string;
@@ -49,13 +49,13 @@ export function majorHighlights(r: HighlightInput): string[] {
 }
 
 /** The subject keeps the first 3 highlights so it stays readable in an inbox. */
-export function competitiveSubjectLine(r: HighlightInput, workspace?: string | null, person?: string | null): string {
+export function competitiveSubjectLine(r: HighlightInput, workspace?: string | null, person?: string | null, highlights?: string[]): string {
   const ws = (workspace || "").trim() || "Gershon Consulting";
   const who = (person || "").trim();
   // v4.94.1: never repeat the same name as CLIENT and as the person.
   const whoEl = who.toLowerCase() === ws.toLowerCase() ? "" : who;
-  const hl = majorHighlights(r).slice(0, 3);
-  if (r.level === "critical" && !hl[0].startsWith("⚠ ")) hl[0] = `⚠ ${hl[0]}`;
+  const hl = (highlights || majorHighlights(r)).slice(0, 3);
+  if (!highlights && r.level === "critical" && !hl[0].startsWith("⚠ ")) hl[0] = `⚠ ${hl[0]}`;
   // v4.92.0 standard: TOOL - CLIENT - What - Major elements (person + date move into the elements).
   return gaSubject("Social", ws, "Competitive report", [...hl, whoEl, subjectDate(r.dayKey)]);
 }
@@ -67,11 +67,34 @@ export function competitiveSubjectLine(r: HighlightInput, workspace?: string | n
  * to the workspace name when the workspace has no company.
  */
 export function pickWorkspaceCompany(
-  companies: Array<{ id: string; name: string; clientType: string }>,
+  companies: Array<{ id: string; name: string; clientType: string; status?: string | null; archivedAt?: Date | string | null }>,
   settingKeys: string[],
   workspaceName: string,
 ): string {
-  const usable = companies.filter((c) => c.name.trim() && (c.clientType === "CLIENT" || c.clientType === "COMPANY"));
-  const keyed = usable.find((c) => settingKeys.includes(`competitors:${c.id}`));
-  return (keyed || usable[0])?.name.trim() || workspaceName;
+  // v4.100.1: a workspace, or its company row, can still be named after the contact
+  // ("Steven Renata", "Alexandre Rouleau"): the client list gives the company.
+  return companyNameFor(pickWorkspaceCompanyRow(companies, settingKeys)?.name.trim() || workspaceName);
+}
+
+/** The same choice, as the row itself (null when the workspace has no company of its own). */
+export function pickWorkspaceCompanyRow<C extends { id: string; name: string; clientType: string; status?: string | null; archivedAt?: Date | string | null }>(
+  companies: C[],
+  settingKeys: string[],
+): C | null {
+  // v4.97.3: the `competitors:<id>` setting names the workspace's own company whatever its clientType
+  // (mirrors made as INTERNAL/PROSPECT/PARTNER, or archived after the campaign ended, were skipped
+  // and the subject fell back to the person-named workspace: Urban Factory, Meteor Biotech, Enzymicals AG, MAbSilico).
+  const named = companies.filter((c) => c.name.trim());
+  const live = (c: { status?: string | null; archivedAt?: Date | string | null }) => !c.archivedAt && c.status !== "ARCHIVED";
+  const own = (c: { clientType: string }) => c.clientType === "CLIENT" || c.clientType === "COMPANY";
+  const watched = (c: { clientType: string }) => c.clientType === "COMPETITION";
+  const keyed = named.filter((c) => !watched(c) && settingKeys.includes(`competitors:${c.id}`));
+  return (
+    keyed.find((c) => live(c) && own(c)) ||
+    keyed.find(live) ||
+    keyed[0] ||
+    named.find((c) => live(c) && own(c)) ||
+    named.find(own) ||
+    null
+  );
 }

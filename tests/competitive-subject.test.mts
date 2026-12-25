@@ -41,11 +41,35 @@ const cos = [
   { id: "b", name: "Rival Inc", clientType: "COMPETITION" },
 ];
 assert.equal(pickWorkspaceCompany(cos, ["competitors:a"], "Dr. David Liese"), "Enzymicals AG");
-assert.equal(pickWorkspaceCompany([{ id: "b", name: "Rival Inc", clientType: "COMPETITION" }], [], "Dr. David Liese"), "Dr. David Liese");
+assert.equal(pickWorkspaceCompany([{ id: "b", name: "Rival Inc", clientType: "COMPETITION" }], [], "Jane Unknown"), "Jane Unknown");
 assert.equal(pickWorkspaceCompany([{ id: "x", name: "A", clientType: "CLIENT" }, { id: "y", name: "B", clientType: "COMPANY" }], ["competitors:y"], "w"), "B");
 const s1 = competitiveSubjectLine(base, "Enzymicals AG", "Dr. David Liese");
 assert.ok(s1.startsWith("Social by Gershon.AI - Enzymicals AG - Competitive report - ") && s1.includes(" · Dr. David Liese · Dec 4, 2026"));
 // Same name as client and person → shown once.
 const s2 = competitiveSubjectLine(base, "Dr. David Liese", "Dr. David Liese");
 assert.equal(s2.split("Dr. David Liese").length - 1, 1);
-console.log("ok: competitive subject 9/9");
+// v4.97.3 regression (2026-12-12): company mirrored as non-CLIENT type or archived must still win over the person-named workspace.
+const cases: Array<[string, string, string, string]> = [
+  ["Thierry Zeitoun", "Urban Factory", "INTERNAL", "ACTIVE"],
+  ["Amos Lee", "Meteor Biotech", "PROSPECT", "ACTIVE"],
+  ["Dr. David Liese", "Enzymicals AG", "CLIENT", "ARCHIVED"],
+  ["Vincent Puard", "MAbSilico", "PARTNER", "ACTIVE"],
+];
+for (const [person, company, clientType, status] of cases) {
+  const picked = pickWorkspaceCompany([{ id: "c1", name: company, clientType, status }, { id: "r1", name: "Rival", clientType: "COMPETITION", status: "ACTIVE" }], ["competitors:c1"], person);
+  assert.equal(picked, company);
+  const s = competitiveSubjectLine(base, picked, person);
+  assert.ok(s.startsWith(`Social by Gershon.AI - ${company} - Competitive report - `) && s.includes(` · ${person} · Dec 4, 2026`), s);
+}
+// v4.100.1 regression (2026-12-25): workspaces named after the contact, with no company row or a person-named one.
+for (const [person, company] of [["Steven Renata", "Kiwa Digital"], ["Alexandre Rouleau", "Altavia"], ["Dr. David Liese", "Enzymicals AG"]]) {
+  assert.equal(pickWorkspaceCompany([], [], person), company);
+  assert.equal(pickWorkspaceCompany([{ id: "p", name: person, clientType: "CLIENT" }], [], person), company);
+}
+// A real company keeps its own spelling; an unknown name is left alone.
+for (const name of ["VALOS", "Flying Secoya | LinkedIn", "PhiTech", "Jane Unknown"]) assert.equal(pickWorkspaceCompany([{ id: "c", name, clientType: "CLIENT" }], [], "x"), name);
+// Ended clients get no weekly report: the sender filters with the shared ended list.
+const { readFileSync } = await import("node:fs");
+const ops = readFileSync(new URL("../src/lib/reports/ops/index.ts", import.meta.url), "utf8");
+assert.match(ops, /competitiveWorkspaces[\s\S]*isMutedUnit\(\{ client: companyNameFor/);
+console.log("ok: competitive subject 23/23");

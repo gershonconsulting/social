@@ -14,6 +14,10 @@
  * catch-up or a manual re-run all resolve to the same Friday, so they share
  * the same week window, subject, sent-marker and Resend Idempotency-Key.
  *
+ * v4.100.0 — Olivier 2026-12-25: "Let's move them to Mondays, all reports from social". The report
+ * day is now the MONDAY and the week the calendar week that just ended (Mon–Sun). The "friday" names
+ * in this code, its route and its Setting keys are kept: they are identifiers, not the schedule.
+ *
  * No DB / network imports here, so tests/friday-once.test.mts can run it as is.
  */
 import { etDayKey } from "../et-days";
@@ -21,7 +25,7 @@ import { etDayKey } from "../et-days";
 export type FridayKindId = "company" | "competitive" | "intelligence";
 export type FridayWeek = { weekFrom: string; weekTo: string; prevFrom: string; prevTo: string };
 
-const FRIDAY = 5;
+const REPORT_WEEKDAY = 1; // Monday
 
 /** "2026-11-13" ± n days, pure calendar arithmetic (no time zone involved). */
 export function addDays(dayKey: string, n: number): string {
@@ -35,13 +39,13 @@ export function weekdayOf(dayKey: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-/** The report Friday (ET) a run at `now` belongs to: the latest Friday on or before today ET. */
+/** The report day (ET) a run at `now` belongs to: the latest Monday on or before today ET. */
 export function fridayReportDay(now: Date = new Date()): string {
   const today = etDayKey(0, now);
-  return addDays(today, -((weekdayOf(today) - FRIDAY + 7) % 7));
+  return addDays(today, -((weekdayOf(today) - REPORT_WEEKDAY + 7) % 7));
 }
 
-/** The 7 full ET days before the report Friday (Fri–Thu) and the 7 before those. */
+/** The 7 full ET days before the report day (Mon–Sun) and the 7 before those. */
 export function fridayWeekFor(reportDay: string): FridayWeek {
   return { weekFrom: addDays(reportDay, -7), weekTo: addDays(reportDay, -1), prevFrom: addDays(reportDay, -14), prevTo: addDays(reportDay, -8) };
 }

@@ -3,7 +3,7 @@
 // See docs/EMAIL_SUBJECT_STANDARD.md. TS port of ga-subject.js (gershonconsulting/radar).
 
 const CLIENTS: Array<[string, string[]]> = [
-  ["Altavia", ["anne bougel", "abougel@altavia.co", "hhrpkvfuao"]],
+  ["Altavia", ["anne bougel", "abougel@altavia.co", "alexandre rouleau", "arouleau@altavia.co", "altavia.co", "hhrpkvfuao"]],
   ["Flying Secoya", ["charles gachet-dieuzeide", "cgd.tournage@gmail.com", "charles@flyingsecoya.io", "flyingsecoya.io"]],
   ["Meteor Biotech", ["amos lee", "amos.lee@meteorbiotech.com", "amoslee89@gmail.com", "rqmcgf1vcv", "meteorbiotech.com"]],
   ["MAbSilico", ["vincent puard", "vincent@mabsilico.com", "vincent.puard@gmail.com", "cjzjzhqxqy", "mabsilico.com"]],
@@ -11,6 +11,7 @@ const CLIENTS: Array<[string, string[]]> = [
   ["PhiTech", ["tunahan cakir", "tcakir@gmail.com", "ozge.guney@phitech.bio", "phitech.bio"]],
   ["Amphasys", ["markus bernasconi", "markus.bernasconi@amphasys.com", "amphasys.com"]],
   ["Enzymicals AG", ["david liese", "dr. david liese", "david.liese@enzymicals.com", "david.liese12@gmail.com", "mdjbnvgzwj", "enzymicals.com"]],
+  ["Kiwa Digital", ["steven renata", "steven@kiwadigital.com", "kiwadigital.com"]],
   ["Urban Factory", ["thierry zeitoun", "urban-factory.com"]],
   ["Finance Montréal", ["steve gauthier", "noza mutalova", "steve.gauthier@finance-montreal.com", "finance-montreal.com"]],
   ["Gershon Consulting", ["olivier attia", "oattia@gmail.com", "olivier@gershonconsulting.com", "gershonconsulting.com", "gershon.ai"]],
@@ -29,6 +30,13 @@ export function knownClientOf(...keys: Array<string | null | undefined>): string
     for (const [company, ids] of CLIENTS) if (ids.includes(v) || ids.includes(dom) || company.toLowerCase() === v) return company;
   }
   return null;
+}
+
+/** A company name for the CLIENT part: a contact's name becomes his company; a company name is kept as written. */
+export function companyNameFor(name: string): string {
+  const n = clean(name);
+  const known = knownClientOf(n, n.replace(/^(dr|prof|mr|mrs|ms)\.?\s+/i, ""));
+  return known && known.toLowerCase() !== n.toLowerCase() ? known : n;
 }
 
 /** TOOL by Gershon.AI - CLIENT - What - el1 · el2 */

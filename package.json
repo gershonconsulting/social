@@ -1,6 +1,6 @@
 {
   "name": "social-gershon-crm",
-  "version": "4.97.1",
+  "version": "4.100.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -14,7 +14,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "jobs:run": "tsx src/jobs/runner.ts",
-    "test": "tsx tests/app-version.test.mts && tsx tests/never-collected.test.mts && node tests/background-window.test.mjs && node tests/tab-reopen.test.mjs && node tests/collector-robust.test.mjs && node tests/linkedin-repost.test.mjs && node tests/x-empty-profile.test.mjs && tsx tests/collection-health.test.mts && tsx tests/linkedin-page.test.mts && tsx tests/posting-summary.test.mts && tsx tests/email-subject.test.mts && tsx tests/sync-log.test.mts && tsx tests/report-counts.test.mts && tsx tests/one-count.test.mts && tsx tests/et-days.test.mts && tsx --tsconfig tests/tsconfig.test.json tests/friday-reports.test.mts && tsx --tsconfig tests/tsconfig.test.json tests/friday-pack.test.mts && tsx tests/friday-once.test.mts && tsx tests/resend-retry.test.mts && tsx tests/client-weekly.test.mts && tsx tests/internal-sender.test.mts && tsx tests/digest-headline.test.mts && tsx tests/bundle.test.mts && tsx tests/competitor-slug.test.mts && tsx tests/social-grade.test.mts && tsx tests/agency-watch.test.mts && tsx tests/posting-subject.test.mts && tsx tests/competitor-transfer.test.mts && tsx tests/heartbeat-scope.test.mts && tsx tests/tracking-grid.test.mts && tsx tests/source-only.test.mts && tsx tests/promote-published.test.mts && tsx tests/publish-only.test.mts && tsx tests/competitive-subject.test.mts && tsx tests/action-source.test.mts && tsx tests/ga-subject.test.mts && tsx tests/subject-leftovers.test.mts && tsx tests/collection-stall.test.mts && tsx tests/daily-sync-batch.test.mts && tsx tests/connection-health.test.mts && node tests/cron-worker.test.mjs",
+    "test": "tsx tests/app-version.test.mts && tsx tests/never-collected.test.mts && node tests/background-window.test.mjs && node tests/tab-reopen.test.mjs && node tests/collector-robust.test.mjs && node tests/linkedin-repost.test.mjs && node tests/x-empty-profile.test.mjs && tsx tests/collection-health.test.mts && tsx tests/linkedin-page.test.mts && tsx tests/posting-summary.test.mts && tsx tests/email-subject.test.mts && tsx tests/sync-log.test.mts && tsx tests/report-counts.test.mts && tsx tests/one-count.test.mts && tsx tests/et-days.test.mts && tsx --tsconfig tests/tsconfig.test.json tests/friday-reports.test.mts && tsx --tsconfig tests/tsconfig.test.json tests/friday-pack.test.mts && tsx tests/friday-once.test.mts && tsx tests/resend-retry.test.mts && tsx tests/client-weekly.test.mts && tsx tests/internal-sender.test.mts && tsx tests/digest-headline.test.mts && tsx tests/bundle.test.mts && tsx --tsconfig tests/tsconfig.test.json tests/weekly-emails.test.mts && tsx tests/competitor-slug.test.mts && tsx tests/social-grade.test.mts && tsx tests/matrix-last-read.test.mts && tsx tests/agency-watch.test.mts && tsx tests/posting-subject.test.mts && tsx tests/competitor-transfer.test.mts && tsx tests/heartbeat-scope.test.mts && tsx tests/tracking-grid.test.mts && tsx tests/source-only.test.mts && tsx tests/promote-published.test.mts && tsx tests/publish-only.test.mts && tsx tests/competitive-subject.test.mts && tsx tests/action-source.test.mts && tsx tests/ga-subject.test.mts && tsx tests/subject-leftovers.test.mts && tsx tests/collection-stall.test.mts && tsx tests/daily-sync-batch.test.mts && tsx tests/connection-health.test.mts && node tests/cron-worker.test.mjs && tsx tests/dashboard-scope.test.mts && tsx --tsconfig tests/tsconfig.test.json tests/report-settings.test.mts",
     "test:db": "tsx tests/remote-collect.test.mts && tsx tests/remote-collect-e2e.test.mts",
     "test:all": "npm test && npm run test:db"
   },
@@ -40,8 +40,8 @@
     "jspdf": "^2.5.2",
     "jspdf-autotable": "^3.8.4",
     "lucide-react": "^0.454.0",
-    "next": "15.0.3",
-    "next-auth": "^4.24.11",
+    "next": "15.5.31",
+    "next-auth": "^4.24.15",
     "papaparse": "^5.4.1",
     "playwright": "^1.62.1",
     "react": "^18.3.1",
@@ -64,12 +64,17 @@
     "@types/ws": "^8.18.1",
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.1",
-    "eslint-config-next": "15.0.3",
+    "eslint-config-next": "15.5.31",
     "postcss": "^8.4.49",
     "prisma": "^5.22.0",
     "tailwindcss": "^3.4.14",
     "typescript": "^5.9.3",
     "tsx": "^4.19.2",
-    "wrangler": "^4.81.1"
+    "wrangler": "4.81.1"
+  },
+  "overrides": {
+    "@cloudflare/next-on-pages": {
+      "next": "$next"
+    }
   }
 }

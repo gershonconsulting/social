@@ -28,6 +28,7 @@ import { socialSubject } from "@/lib/email/subject";
 
 export const INTEL_TO = "sales@gershonconsulting.com";
 const CACHE_PREFIX = "ops_intel:v4:"; // v4.91.0: actions carry howToUse
+const CLIENT_CACHE_PREFIX = "ops_intel:v5:"; // v4.99.0: client workspaces have their own rules
 const INTEL_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 type Priority = "high" | "medium" | "low";
@@ -116,6 +117,13 @@ Answer ONLY with a JSON object, no prose, exactly this shape:
 }
 Give 3-5 insights, 5-8 actions (highest priority first), up to 5 engage items, 3-5 post ideas, up to 4 watch items.`;
 
+const CLIENT_RULES = `More rules for this report, which {OWN} reads itself:
+- Give 3 to 5 actions. Each opens with a verb and can be done as written next week: name the subject and the angle, or say who to contact and about what.
+- Ignore greetings, holidays, work anniversaries and staff spotlights, even when they got the most reactions.
+- Never suggest partnering with, congratulating or sharing a direct competitor, and never name a competitor in {OWN}'s own post.
+- "howToUse" for a post to write is its opening line, ready to paste. "engage" items are for partners' posts only.
+- "headline" says what competitors did and why it matters to {OWN}, in at most 20 words.`;
+
 /**
  * v4.70.0 — every workspace on social.gershon.ai gets its own Intelligence.
  * The primary (Gershon) workspace keeps the prompt above word for word; any
@@ -133,7 +141,8 @@ export function systemFor(isPrimary: boolean, ownName: string): string {
     .replace(/Most actions will be for Gershon Consulting/g, `Most actions will be for ${ownName}`)
     .replace(/Rank by business value for Gershon: a partner event or program where Gershon can meet foreign companies entering the US, or a competitor move Gershon must answer, is high/, `Rank by business value for ${ownName}: a partner event or program where ${ownName} can meet buyers, or a competitor move ${ownName} must answer, is high`)
     .replace(/Every action names ONE of Gershon's own companies in "forCompany" \(exact name from the list\), or "Gershon Consulting" for agency-wide actions/, `Every action names ONE company from "ourCompanies" in "forCompany" (exact name from the list), usually "${ownName}"`)
-    .replace(/from Gershon's or the named company's voice/g, `from ${ownName}'s or the named company's voice`);
+    .replace(/from Gershon's or the named company's voice/g, `from ${ownName}'s or the named company's voice`)
+    .concat("\n", CLIENT_RULES.replaceAll("{OWN}", ownName));
 }
 
 function str(v: unknown, max = 400): string {
@@ -218,7 +227,7 @@ function fallbackIntel(r: CompetitiveReport, samples: Sample[], ownName = "Gersh
 
 /** Primary workspace keeps the v3 key; other workspaces get their own (v4.70.0 — was one cache for everyone). */
 function cacheKey(orgId: string, isPrimary: boolean, dayKey: string): string {
-  return isPrimary ? CACHE_PREFIX + dayKey : `${CACHE_PREFIX}${orgId}:${dayKey}`;
+  return isPrimary ? CACHE_PREFIX + dayKey : `${CLIENT_CACHE_PREFIX}${orgId}:${dayKey}`;
 }
 
 async function readCache(key: string): Promise<{ intel: Intel; model: string } | null> {

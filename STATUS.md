@@ -1,12 +1,70 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-15
+Last updated: 2026-12-25
 
+## v4.100.1 — Company names in client report subjects (2026-12-25)
+- ✅ Two weekly reports went out under a person ("Steven Renata", "Alexandre Rouleau"): Kiwa Digital and Altavia's second contact were missing from the client list in `src/lib/email/ga-subject.ts`. Added, and the report now looks the name up there when the workspace or its company row is named after the contact.
+- ✅ No weekly competitive report for an ended client (Enzymicals AG still got one on Dec 25): same ended list as the stall alert.
+- ❌ The client list is copied in 10 repos; a new client must be added in each. See the 2026-12-25 projects report.
+
+## v4.100.0 — Weekly reports go out on Mondays (2026-12-25)
+- Olivier: "Let's move them to Mondays, all reports from social."
+- ✅ Client Competitive reports, client pack (renamed "Weekly client pack") and the weekly posting alert: Monday, for the calendar week that just ended (Mon-Sun). Daily brief and monthly reports unchanged.
+- First Monday = 2026-12-28, week Dec 21-27. No pack on Friday Dec 25, so Dec 18-20 is in no client pack.
+
+## v4.99.0 — The two weekly e-mails, new content and design (2026-12-25)
+- Olivier: "We can do much better in term of content and design for the weekly emails."
+- ✅ Friday client pack: problems first, campaigns graded on their own weekly target (Publish posts only), scoreboard, then per client the next step, best post and best competitor post. Failed scheduled posts show with their reason; unread pages are never shown as quiet; ended and duplicate clients are left out.
+- ✅ Client weekly Competitive report (client workspaces): the finding, up to 3 actions each built on a real post, a table with the client's own row, posts worth reading. No collection figures; gaps appear only in the review box. Still held for review, still no link into Social.
+- "Up 9150%" came from counting collected posts; both e-mails now compare posts by publication date.
+- Code `src/lib/reports/weekly/*`, tests/weekly-emails.test.mts. No schema change. Gershon's Daily brief unchanged.
+- ❌ Merge title must keep [skip-db-push]. ❌ Links open the company page when the collector stored no post id. ❌ New AI wording not seen on a live run.
+
+## v4.98.3 — Next.js security upgrade + tests gate the deploy (2026-12-24)
+- ✅ next / eslint-config-next 15.0.3 -> 15.5.31, next-auth 4.24.11 -> 4.24.15, plus plain `npm audit fix`. No schema change, no extension change.
+- `overrides`: @cloudflare/next-on-pages caps Next at 15.5.2; the override lets the CI's `npm ci` accept 15.5.31.
+- wrangler pinned to 4.81.1 (already the locked version): newer 4.x refuses Node 20, which the deploy uses.
+- ✅ deploy.yml: typecheck + `npm test` run before the schema push and the deploy. dashboard-scope and report-settings tests added to `npm test`.
+- Checked on Node 20 from a clean copy: npm ci, tsc, npm test, next-on-pages build; served locally: /dashboard -> /login, /api/clients 401 without a session and with a forged one, /login renders.
+- ❌ Merge title must keep [skip-db-push]. ❌ Left: jspdf 2 -> 4 and jspdf-autotable 3 -> 5 (major), build-tool advisories with no fix.
+
+## Cloudflare cron: Publish check every 15 min on weekdays (2026-12-23)
+- Why: publish-sweep.yml ("every 15 min") really ran every 3-10 h on Dec 17-23, so failed-post alerts (Publish PUB-219) and direct-connection posts waited for it.
+- ✅ Worker gershon-social-cron also POSTs publish.gershon.ai/api/cron/publish-sweep, Mon-Fri 11:00-23:45 UTC; GitHub schedule kept as backup. Tests 10/10, wrangler dry run OK.
+- ❌ Merge = deploy (Olivier's OK), then check two runs 15 min apart.
+
+## v4.98.2 / extension 0.29.3 — Health "no scan" = no READ; collector tab renewed (2026-12-23)
+- Juliana 12-23: Health "no scan for 2d / 5d / 14d" (Gershon, Urban Factory, Altavia) while Flexidesktop collectors run; Social red strips for Gershon, Altavia, Amphasys.
+- Cause Health: /api/matrix-stats used max(SocialPost.importedAt), set only on a post's FIRST import, so pages read daily but quiet looked unscanned.
+- ✅ `src/lib/matrix/last-read.ts` `watchFreshness`: last = newest of last real read (POST_SYNC, not failed, itemsProcessed>0, same rule as the stall alert), the mirror source's read, newest import. tests/matrix-last-read.test.mts (6).
+- Cause Altavia/Amphasys (inferred from the alerts, not seen on the Flexis): every company "did not finish loading its posts within 3 min" from 12-21/22, while short manual runs read all pages (Altavia 12-22 07:04-07:06 UTC). Chrome slows pages hidden 5+ min to one timer per minute; the scraper scrolls on a 1 s timer in a minimized window's reused tab.
+- ✅ ext 0.29.3 sync-core.js: new collection tab when the tab is older than 4 min, of unknown age, or after a timeout (old tab closed). tests/tab-reopen.test.mjs +8.
+- ✅ Scrape timeout is browser-side: no more "LinkedIn has most likely changed its pages" strip for it (collection-health-errors.ts).
+- Gershon: collector read nothing since 12-21 17:03 UTC (stall alert); its computer was shut down for two weeks on 12-21 (likely host). ❌ Needs a collector on a computer that stays on.
+- ❌ Flexidesktops must load 0.29.3 (download on social.gershon.ai). ❌ Live check of 0.29.3 on a Flexi not done.
+
+## v4.98.1 / extension 0.29.2 — LinkedIn middle-dot date line (2026-12-16)
+- Stall alert VALOS 12-16 21:51 UTC: 14 of 14 companies not read since Dec 5-15; 9 failed with "posts are on the page but none could be read — no date line in: Feed post | <Company> | · | F…". WALLIX (Gershon workspace) same since Dec 14. 6 units stalled, 9 healthy (run 49913712394).
+- Cause (from the error text, not seen on a live page): LinkedIn now writes the date as "1w · Edited ·" or alone on its line; the reader only accepted "•". Old reader reproduces the exact alert text on a fixture.
+- ✅ gx-linkedin.js `dateOf`: date line = a date then a dot (• or ·), "Edited" or nothing; body skips lone dot / Edited / Follow lines. tests/linkedin-repost.test.mjs +5 (13 pass; 4 new fail on the old reader).
+- ✅ Stall alert names a real read error before "Skipped — no working X" (`isSkippedX`), test added.
+- tsc clean, npm test green. ✅ Olivier picked 497 (2026-12-20): merged as #93. ❌ Each collector (Flexidesktops, Gershon) must then load 0.29.2. ❌ Not checked on a live LinkedIn page (Oattia browser not signed in to LinkedIn or Social).
+## v4.98.0 — Client workspaces' Dashboard no longer empty (2026-12-16)
+- Juliana 12-16: on every Flexidesktop the Social dashboard shows no data, though Health is green and sync ran (Valos / Dmitri first).
+- Cause: Dashboard (v4.58.0) is hard-scoped to CAMPAIGN companies. Client workspaces hold INTERNAL / PARTNER / COMPETITION only, so it read "0 campaign companies", 0/0 networks. Posts were there (Summary page shows them).
+- ✅ `src/lib/dashboard/scope.ts` `pickDashboardScope`: CAMPAIGN companies when any (Gershon, unchanged); else every tracked company, own brand first; source-only competitors still hidden. Header says "Your company and the companies you track". No schema change, no data touched.
+- Tests: tests/dashboard-scope.test.mts (3). tsc clean, npm test green.
+- ✅ Olivier picked 497 (2026-12-20): merged as #92.
 ## Daily brief on time: Cloudflare cron Worker deployed (2026-12-15)
 - Cause: GitHub `schedule:` runs of daily-report.yml / daily-digest.yml started 15-21 h late every day in Dec (Mon 12-14 brief arrived Tue 08:57 UTC). cron-worker/ (#58, 12-02) was never deployed.
 - ✅ `.github/workflows/deploy-social-cron.yml` deploys Worker `gershon-social-cron` (11:41 + 12:43 UTC) with secret CRON_SECRET = CF_CRON_SECRET, same route as deploy-socialtracking-cron.yml; runs on push to the default branch touching cron-worker/. Result posted on issue #5.
 - ✅ (PR B, needs Olivier's OK: new key) Same Worker also sends report.gershoncrm.com's digest on time: Mon-Fri 11:43 + 22:47 UTC POST /api/digest?mode=morning|evening with REPORT_DIGEST_KEY (random, made once by the deploy workflow, also set as DIGEST_CRON_KEY on the gershoncrm-report Pages project, which is then redeployed; dry-run check sends nothing). Needs gershonconsulting/report PR #17 live.
-- ✅ `schedule:` dropped from daily-report.yml / daily-digest.yml (Run button kept) so a late GitHub run can't send first. Worker live 12-15: 4 schedules, CRON_SECRET + REPORT_DIGEST_KEY, auth 400, report dry run 200 (issue #5).
+- ✅ (2026-12-25) `schedule:` dropped from daily-report.yml / daily-digest.yml, Run button kept. Checked first: the Cloudflare Worker sent the Daily brief at 11:42 UTC on Dec 23, 24 and 25, and the late GitHub run on Dec 25 answered "already sent".
+## v4.97.2 — No stall alert for ended clients (Enzymicals AG) (2026-12-15)
+- Olivier (163): Social kept emailing "Data collection stopped" for Enzymicals AG, though David Liese asked on 2026-12-01 to stop all activities.
+- ✅ `ENDED_CLIENTS` / `isMutedUnit` in collection-stall-core.ts: a unit whose client or workspace name is (or starts with) "Enzymicals" is skipped before any email; listed in the run's `muted`. More names via env COLLECTION_STALL_MUTE (comma list). No data changed, no schema change.
+- Tests: collection-stall +3. tsc clean, npm test green.
+
 ## v4.97.1 / extension 0.29.1 — LinkedIn reposts are read (2026-12-15, PR #84, rebased on 4.97.0)
 - Olivier: Flying Secoya, no content collected for Arc Sustainability. Daily briefs since late Nov: Arc Sustainability, Green Toolkit, Pilot500 (and Leverage Point some days) = "posts are on the page but none could be read (LinkedIn layout changed again)". Link and collector are fine (the page opens and shows posts).
 - Cause (reproduced in a DOM model, not yet on the live page): a repost card holds two "Feed post" headings; the reader stopped climbing at the repost header, never saw the date line and dropped the post. Pages that mostly repost staff posts got 0. Also: date line searched in first 8 lines only; media-only posts stored as "Like Comment Repost Send".

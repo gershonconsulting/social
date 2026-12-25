@@ -16,7 +16,7 @@ import { sendPostingAlert, dueAlerts } from "@/lib/alerts/send";
  *                                            (read-only, NEVER sends).
  *   GET  ?kind=week&preview=email          — render the email HTML for QA.
  *   POST                                   — send whatever is due right now
- *                                            (Friday evening → week, 1st → month).
+ *                                            (Monday → last week, 1st → month).
  *   POST ?kind=week[&force=1]              — send that one explicitly. `force=1`
  *                                            ignores the idempotency record and
  *                                            `dry=1` computes without sending.

@@ -1,7 +1,7 @@
 // v4.78.5 Friday pack goes out once per client per report Friday — no DB, no network:
 //   npx tsx tests/friday-once.test.mts
-// Replays the 2026-11-14 double batch: the late Friday run (00:17Z) and the
-// Saturday catch-up (22:48Z) must resolve to the same report Friday, the same
+// Replays the 2026-11-14 double batch, on the Monday schedule (v4.100.0): the late run and
+// the next-day catch-up must resolve to the same report day, the same
 // week and the same keys, so the second run sends nothing.
 const load = async (p: string) => { const m: any = await import(p); return { ...(m.default ?? {}), ...m }; };
 const { fridayReportDay, fridayWeekFor, fridaySentKey, fridayIdempotencyKey, sendOncePerReportDay, addDays, weekdayOf, markSentWithRetry } = await load("../src/lib/reports/friday/once.ts");
@@ -9,21 +9,21 @@ const { fridayReportDay, fridayWeekFor, fridaySentKey, fridayIdempotencyKey, sen
 let pass = 0, fail = 0;
 const ok = (c: unknown, msg: string) => { if (c) { pass++; console.log("  ✓", msg); } else { fail++; console.log("  ✗", msg); } };
 
-console.log("1. report Friday (ET) of a run");
-const run1 = new Date("2026-11-14T00:17:20Z"); // Fri 19:17 ET — the scheduled 19:00Z run, ~5 h late
-const run2 = new Date("2026-11-14T22:48:19Z"); // Sat 17:48 ET — the one-off Saturday line
-ok(fridayReportDay(run1) === "2026-11-13", "00:17Z Nov 14 = Fri Nov 13 ET → report day 2026-11-13");
-ok(fridayReportDay(run2) === "2026-11-13", "22:48Z Nov 14 = Sat Nov 14 ET → still report day 2026-11-13");
-ok(fridayReportDay(new Date("2026-11-13T19:00:00Z")) === "2026-11-13", "on-time Friday 14:00 ET → 2026-11-13");
-ok(fridayReportDay(new Date("2026-11-20T04:59:00Z")) === "2026-11-13", "Thu Nov 19 23:59 ET → previous Friday");
-ok(fridayReportDay(new Date("2026-11-20T05:00:00Z")) === "2026-11-20", "Fri Nov 20 00:00 ET → new report day");
-ok(fridayReportDay(new Date("2026-03-07T03:00:00Z")) === "2026-03-06", "Fri 22:00 EST before the DST change → that Friday");
-ok(weekdayOf("2026-11-13") === 5 && addDays("2026-03-01", -1) === "2026-02-28", "calendar helpers");
+console.log("1. report Monday (ET) of a run");
+const run1 = new Date("2026-11-17T00:17:20Z"); // Mon 19:17 ET — a scheduled run started hours late
+const run2 = new Date("2026-11-17T22:48:19Z"); // Tue 17:48 ET — a catch-up run the day after
+ok(fridayReportDay(run1) === "2026-11-16", "00:17Z Nov 17 = Mon Nov 16 ET → report day 2026-11-16");
+ok(fridayReportDay(run2) === "2026-11-16", "Tue Nov 17 ET → still report day 2026-11-16");
+ok(fridayReportDay(new Date("2026-11-16T13:17:00Z")) === "2026-11-16", "on-time Monday morning → 2026-11-16");
+ok(fridayReportDay(new Date("2026-11-23T04:59:00Z")) === "2026-11-16", "Sun Nov 22 23:59 ET → previous Monday");
+ok(fridayReportDay(new Date("2026-11-23T05:00:00Z")) === "2026-11-23", "Mon Nov 23 00:00 ET → new report day");
+ok(fridayReportDay(new Date("2026-03-10T03:00:00Z")) === "2026-03-09", "Mon 23:00 EDT after the DST change → that Monday");
+ok(weekdayOf("2026-11-16") === 1 && addDays("2026-03-01", -1) === "2026-02-28", "calendar helpers");
 
-console.log("2. one week window per report Friday");
+console.log("2. one week window per report Monday");
 const w1 = fridayWeekFor(fridayReportDay(run1)), w2 = fridayWeekFor(fridayReportDay(run2));
 ok(JSON.stringify(w1) === JSON.stringify(w2), "both runs report the same week");
-ok(w1.weekFrom === "2026-11-06" && w1.weekTo === "2026-11-12" && w1.prevFrom === "2026-10-30" && w1.prevTo === "2026-11-05", "week Nov 6 – Nov 12 (as the first batch), previous Oct 30 – Nov 5");
+ok(w1.weekFrom === "2026-11-09" && w1.weekTo === "2026-11-15" && w1.prevFrom === "2026-11-02" && w1.prevTo === "2026-11-08", "the calendar week that just ended, Mon Nov 9 – Sun Nov 15");
 
 console.log("3. keys");
 ok(fridaySentKey("company", "cli_1", "2026-11-13") === "company:cli_1:2026-11-13", "sent-marker key unchanged in shape (old Friday markers still count)");
@@ -42,9 +42,9 @@ const first = await sendOncePerReportDay("valos", fridayReportDay(run1), pack, d
 ok(first.every((r: any) => r.sent) && posted.length === 3, "first run sends the 3 e-mails");
 ok(posted.every((p) => p.key && p.key.startsWith("social-client-valos-")), "each POST carries an Idempotency-Key");
 const second = await sendOncePerReportDay("valos", fridayReportDay(run2), pack, deps);
-ok(posted.length === 3 && second.every((r: any) => !r.sent && /already sent/.test(r.skipped)), "Saturday run sends nothing: 3 × already sent");
-const nextWeek = await sendOncePerReportDay("valos", fridayReportDay(new Date("2026-11-20T19:00:00Z")), pack, deps);
-ok(nextWeek.every((r: any) => r.sent) && posted.length === 6, "next Friday sends again");
+ok(posted.length === 3 && second.every((r: any) => !r.sent && /already sent/.test(r.skipped)), "next-day run sends nothing: 3 × already sent");
+const nextWeek = await sendOncePerReportDay("valos", fridayReportDay(new Date("2026-11-23T14:00:00Z")), pack, deps);
+ok(nextWeek.every((r: any) => r.sent) && posted.length === 6, "next Monday sends again");
 
 console.log("5. lost marker → Resend 409 on the key counts as sent");
 const posted2: (string | null)[] = [];

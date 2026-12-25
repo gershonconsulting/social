@@ -1,9 +1,10 @@
 export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
-import { ClientStatus, ClientType } from "@prisma/client";
+import { ClientStatus, ClientType, SyncJobType, SyncStatus } from "@prisma/client";
 import prisma from "@/lib/db";
 import { gradeSocial, COVERAGE_DAYS } from "@/lib/matrix/social-grade";
 import { agencyWatchedIds } from "@/lib/matrix/agency-watch";
+import { watchFreshness, type ImportStats } from "@/lib/matrix/last-read";
 
 /**
  * POST /api/matrix-stats — read-only feed for the weekly "Client Platform Matrix"
@@ -29,6 +30,8 @@ import { agencyWatchedIds } from "@/lib/matrix/agency-watch";
  * v4.94.0 (2026-12-07, Olivier "Social is working for me"): the agency row (its company is the
  * primary workspace's INTERNAL company, or the workspace itself) is graded on Gershon's own watch list —
  * see lib/matrix/agency-watch.ts. Before, it always showed "0 companies watched".
+ * v4.98.2 (2026-12-23, Juliana): "no scan for N days" now means no READ for N days (last
+ * POST_SYNC job that saw posts, own or via the mirror source), not "no new post imported".
  * others = ACTIVE CAMPAIGN clients of the primary org not matched to any person.
  */
 const MATRIX_SECRET_SHA256 = "7031a38bde30c34db677585e85f696f51d78cc417e40d38572d20ebeb1c77569";
@@ -192,18 +195,37 @@ export async function POST(req: NextRequest) {
     const allWatched = Array.from(new Set(watched.flat()));
     const since30 = new Date(Date.now() - 30 * 24 * 3600 * 1000);
     const sinceCov = new Date(Date.now() - COVERAGE_DAYS * 24 * 3600 * 1000);
-    const stats = new Map<string, { last: Date | null; n30: number; cov: boolean }>();
+    // v4.98.2: freshness = last real READ (as the collection-stall alert counts it), not the
+    // last time a NEW post was imported. See lib/matrix/last-read.ts.
+    const imported = new Map<string, ImportStats>();
+    const lastRead = new Map<string, Date>();
+    const sourceOf = new Map<string, string>();
     if (allWatched.length) {
-      const [lastRows, recentRows] = await Promise.all([
+      const mirrorRows = await prisma.orgSetting.findMany({
+        where: { key: { in: allWatched.map((id) => `mirror:${id}`) } },
+        select: { key: true, value: true },
+      });
+      for (const r of mirrorRows) if (r.value) sourceOf.set(r.key.slice("mirror:".length), r.value);
+      const readIds = Array.from(new Set([...allWatched, ...sourceOf.values()]));
+      const [lastRows, recentRows, readRows] = await Promise.all([
         prisma.socialPost.groupBy({ by: ["clientId"], where: { clientId: { in: allWatched } }, _max: { importedAt: true } }),
-        prisma.socialPost.groupBy({ by: ["clientId"], where: { clientId: { in: allWatched }, importedAt: { gte: since30 } }, _count: { _all: true }, _max: { importedAt: true } }),
+        prisma.socialPost.groupBy({ by: ["clientId"], where: { clientId: { in: allWatched }, importedAt: { gte: since30 } }, _count: { _all: true } }),
+        prisma.syncJob.groupBy({
+          by: ["clientId"],
+          where: { jobType: SyncJobType.POST_SYNC, clientId: { in: readIds }, status: { not: SyncStatus.FAILED }, itemsProcessed: { gt: 0 } },
+          _max: { startedAt: true },
+        }),
       ]);
-      for (const r of lastRows as { clientId: string; _max: { importedAt: Date | null } }[]) stats.set(r.clientId, { last: r._max.importedAt ? new Date(r._max.importedAt) : null, n30: 0, cov: false });
-      for (const r of recentRows as { clientId: string; _count: { _all: number }; _max: { importedAt: Date | null } }[]) {
-        const s = stats.get(r.clientId) || { last: null, n30: 0, cov: false };
+      for (const r of lastRows as { clientId: string; _max: { importedAt: Date | null } }[]) {
+        imported.set(r.clientId, { last: r._max.importedAt ? new Date(r._max.importedAt) : null, n30: 0 });
+      }
+      for (const r of recentRows as { clientId: string; _count: { _all: number } }[]) {
+        const s = imported.get(r.clientId) || { last: null, n30: 0 };
         s.n30 = r._count._all;
-        s.cov = !!r._max.importedAt && new Date(r._max.importedAt) >= sinceCov;
-        stats.set(r.clientId, s);
+        imported.set(r.clientId, s);
+      }
+      for (const r of readRows as { clientId: string | null; _max: { startedAt: Date | null } }[]) {
+        if (r.clientId && r._max.startedAt) lastRead.set(r.clientId, new Date(r._max.startedAt));
       }
     }
 
@@ -213,14 +235,7 @@ export async function POST(req: NextRequest) {
       const ids = watched[i];
       if (!c && !ids.length) return { key, ok: false, note: null };
       if (c && c.status !== ClientStatus.ACTIVE && !ids.length) return { key, ok: false, note: c.status.toLowerCase().replace(/_/g, " ").slice(0, 20) };
-      let last: Date | null = null, posts30 = 0, covered = 0;
-      for (const id of ids) {
-        const s = stats.get(id);
-        if (!s) continue;
-        if (s.last && (!last || s.last > last)) last = s.last;
-        posts30 += s.n30;
-        if (s.cov) covered++;
-      }
+      const { last, covered, posts30 } = watchFreshness(ids, { lastRead, sourceOf, imported }, sinceCov);
       const g = gradeSocial({ companies: ids.length, covered, posts30, lastCollectedAt: last });
       return { key, ok: g.ok, warn: g.warn, level: g.level, note: g.note, companies: ids.length, covered, posts30, last_collected_at: last ? last.toISOString() : null };
     });

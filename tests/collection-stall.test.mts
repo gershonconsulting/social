@@ -104,6 +104,19 @@ t("X 429 + last background run said 'Not signed in to TWITTER' -> says so", () =
   assert.match(v.reason, /^collector browser not signed in to X/);
 });
 
+t("v4.98.1: an X skip is not named when a LinkedIn read failed (VALOS 2026-12-16)", () => {
+  const fresh = iso("2026-12-08T15:00:00Z");
+  const old = iso("2026-12-04T14:09:00Z");
+  const v = judgeUnit(
+    unit([
+      co({ name: "VALOS", clientType: "INTERNAL", lastReadAt: old, lastError: "Skipped — no working X / Twitter credentials in Settings" }),
+      co({ name: "IDDI", lastReadAt: old, lastError: "posts are on the page but none could be read (LinkedIn layout changed again) — no date line in: Feed post | IDDI | ·" }),
+    ], { heartbeatLastAt: fresh }),
+    { now, hours: 24, mirrorSyncAt: fresh, gershonLastReadAt: fresh },
+  );
+  assert.match(v.reason, /reads fail: posts are on the page but none could be read/);
+});
+
 t("stuck queued job is reported first", () => {
   const v = judgeUnit(unit([co({ name: "Altavia", clientType: "INTERNAL" })], { heartbeatLastAt: iso("2026-12-08T17:00:00Z"), stuckJob: { requestedAt: iso("2026-12-08T01:00:00Z"), status: "queued" } }), { now, hours: 24, mirrorSyncAt: null, gershonLastReadAt: null });
   assert.match(v.reason, /collection job stuck \(queued since 2026-12-08 01:00 UTC\)/);
@@ -140,4 +153,30 @@ t("stall loader only counts runs that saw posts", () => {
   const reads = src.match(/status: \{ not: SyncStatus\.FAILED \}[^}]*\}/g) || [];
   assert.equal(reads.length, 2, "both read queries found");
   for (const q of reads) assert.match(q + "}", /itemsProcessed: \{ gt: 0 \}/);
+});
+
+// v4.97.2 — ended clients get no stall alert (Enzymicals AG, stopped 2026-12-01).
+t("ended client: Enzymicals AG workspace is muted, others are not", () => {
+  const { isMutedUnit, mutedNames } = ((C as any).default ?? C) as typeof C;
+  const m = mutedNames("");
+  assert.equal(isMutedUnit({ client: "Enzymicals AG", workspace: "Enzymicals" }, m), true);
+  assert.equal(isMutedUnit({ client: "ENZYMICALS", workspace: "Gershon Consulting" }, m), true);
+  assert.equal(isMutedUnit({ client: "Valos", workspace: "VALOS" }, m), false);
+  assert.equal(isMutedUnit({ client: "Amphasys Bioprocessing", workspace: "Gershon Consulting" }, m), false);
+  // A name that only contains the word elsewhere is not muted.
+  assert.equal(isMutedUnit({ client: "Not Enzymicals", workspace: "Gershon Consulting" }, m), false);
+});
+
+t("ended client: env COLLECTION_STALL_MUTE adds names", () => {
+  const { isMutedUnit, mutedNames } = ((C as any).default ?? C) as typeof C;
+  const m = mutedNames("PhiTech, Flying Secoya");
+  assert.equal(isMutedUnit({ client: "PhiTech Bioinformatics", workspace: "PhiTech" }, m), true);
+  assert.equal(isMutedUnit({ client: "Flying Secoya", workspace: "Gershon Consulting" }, m), true);
+  assert.equal(isMutedUnit({ client: "Valos", workspace: "VALOS" }, m), false);
+});
+
+t("ended client: the send loop skips muted units before sending", () => {
+  const src = readFileSync(new URL("../src/lib/alerts/collection-stall.ts", import.meta.url), "utf8");
+  const loop = src.slice(src.indexOf("for (const v of ev.verdicts)"));
+  assert.ok(loop.indexOf("isMutedUnit(v, muted)") > -1 && loop.indexOf("isMutedUnit(v, muted)") < loop.indexOf("sendResend("));
 });
