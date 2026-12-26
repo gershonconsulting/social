@@ -162,6 +162,7 @@ t("ended client: Enzymicals AG workspace is muted, others are not", () => {
   assert.equal(isMutedUnit({ client: "Enzymicals AG", workspace: "Enzymicals" }, m), true);
   assert.equal(isMutedUnit({ client: "ENZYMICALS", workspace: "Gershon Consulting" }, m), true);
   assert.equal(isMutedUnit({ client: "PhiTech", workspace: "PhiTech" }, m), true);
+  assert.equal(isMutedUnit({ client: "Flying Secoya | LinkedIn", workspace: "Flying Secoya" }, m), true);
   assert.equal(isMutedUnit({ client: "Valos", workspace: "VALOS" }, m), false);
   assert.equal(isMutedUnit({ client: "Amphasys Bioprocessing", workspace: "Gershon Consulting" }, m), false);
   // A name that only contains the word elsewhere is not muted.

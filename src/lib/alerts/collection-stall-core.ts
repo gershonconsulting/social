@@ -100,9 +100,10 @@ export type StallUnit = {
  * alert kept emailing report@ about it. Nothing is deleted: the client and its
  * data stay as they are; only this internal email is skipped.
  * PhiTech (client 245): ended, confirmed by Olivier on 2026-12-25.
+ * Flying Secoya (client 247): mission ended 2026-12-24, confirmed by Olivier on 2026-12-26.
  * Extra names can be added with env COLLECTION_STALL_MUTE (comma-separated).
  */
-export const ENDED_CLIENTS: readonly string[] = ["Enzymicals", "PhiTech"];
+export const ENDED_CLIENTS: readonly string[] = ["Enzymicals", "PhiTech", "Flying Secoya"];
 
 function norm(s: string): string {
   return s
