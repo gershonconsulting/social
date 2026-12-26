@@ -1,0 +1,81 @@
+name: Publish gershon.ai
+
+# Publishes gershonconsulting/gershonAI@main to the Cloudflare Pages project "gershon-ai", so the
+# site never needs a computer or a signed-in browser. This repository holds the Cloudflare key
+# (approved by Olivier 2026-12-26). Same pattern as deploy-socialtracking-cron.yml.
+# Hourly: does nothing when the live version already is main's latest commit.
+on:
+  schedule:
+    - cron: '37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-gershon-ai
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gershonconsulting/gershonAI
+          ref: main
+          path: src
+          persist-credentials: false
+
+      - name: Compare with the live version
+        id: live
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          HEAD=$(git -C src rev-parse HEAD)
+          LIVE=$(curl -sS --fail-with-body "https://api.cloudflare.com/client/v4/accounts/$A/pages/projects/gershon-ai" \
+            -H "Authorization: Bearer $T" | jq -r '.result.canonical_deployment.deployment_trigger.metadata.commit_hash // "none"')
+          echo "main: $HEAD, live: $LIVE"
+          echo "head=$HEAD" >> "$GITHUB_OUTPUT"
+          if [ "$HEAD" = "$LIVE" ]; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.live.outputs.changed == 'true'
+        with:
+          node-version: '22'
+
+      # Only public files: _build/, notes and handoff files stay out. A missing entry stops the publish.
+      - name: Collect the public files
+        if: steps.live.outputs.changed == 'true'
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          cd src
+          cp -R index.html internal.html agents platforms mcp apps articles assets _worker.js _routes.json "$RUNNER_TEMP/site/"
+
+      - name: Publish to Cloudflare Pages
+        if: steps.live.outputs.changed == 'true'
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HEAD: ${{ steps.live.outputs.head }}
+        run: >
+          npx --yes wrangler@4.81.1 pages deploy site --project-name gershon-ai --branch main
+          --commit-hash "$HEAD" --commit-message "gershonAI main" --commit-dirty=true
+
+      - name: Check the live site
+        if: steps.live.outputs.changed == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            curl -sS "https://gershon.ai/articles/articles.json?t=$(date +%s)" -o live.json || continue
+            if cmp -s live.json src/articles/articles.json; then
+              echo "articles: live"
+              curl -sS https://gershon.ai/api/chat | tee chat.json
+              jq -e '.ready == true' chat.json > /dev/null && exit 0
+            fi
+          done
+          echo "::error::gershon.ai does not show the published version (articles list or chat)"
+          exit 1
