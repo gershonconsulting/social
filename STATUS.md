@@ -1,6 +1,9 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
+
+## v4.100.3 — Flying Secoya ended (2026-12-26)
+- ✅ Flying Secoya (247, mission ended 12-24) joins Enzymicals and PhiTech in `ENDED_CLIENTS`: no stall alert, no weekly competitive report, not graded in the weekly client pack. Data kept.
 
 ## v4.100.2 / extension 0.29.4 — "layout changed" was an ad; headlines out of post text (2026-12-25)
 - "posts are on the page but none could be read" with no detail (Altavia, WALLIX, Arc Sustainability, Pilot500, Geometry, Canalchat…, extension 0.29.3): the only "Feed post" on the page is a LinkedIn ad. Checked live 12-25: Arc, Pilot500, Geometry have no posts at all; Altavia, WALLIX, and the profiles of WALLIX' CEO and Alexandre Rouleau show posts in a layout the reader knows, so there it was a feed not loaded yet.
