@@ -1,6 +1,6 @@
 {
   "name": "social-gershon-crm",
-  "version": "4.100.4",
+  "version": "4.100.5",
   "private": true,
   "scripts": {
     "dev": "next dev",

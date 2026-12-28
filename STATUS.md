@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-28
 
+## v4.100.5 — Weekly emails: faults seen in the first real send (2026-12-28)
+- ✅ One page followed under two names (Acosta, Ephicacy, ABRF) was counted twice: counted once, and the review box names the pair to clean up.
+- ✅ Suggested actions: nothing on a competitor's post except a post of the client's own; no holiday posts, no "develop a team"; the AI writes about the company, not its contact ("Amos Lee"). New client prompt rules, cache v6.
+- ✅ Pack: "Publish sent posts on 4 days, but none was found" instead of "Down to 0 posts" next to a B. No "(#3)", no "&amp;" in quoted posts.
+- ❌ New AI wording not seen on a live run. ❌ Kiwa Digital has no "about" line in intelligence.ts.
+
 ## v4.100.4 — Monday client reports really go out (2026-12-28)
 - First Monday (12-28): no client Competitive report was sent. The morning run skips the brief when yesterday was a weekend day, and left before the client reports; on Mondays yesterday is always Sunday.
 - ✅ `morningRun()` (ops/weekly.ts) decides the brief and the client reports separately. Tests in client-weekly.test.mts. A failed client report on a Monday now returns 502, so the timer retries (reports already sent are skipped).

@@ -3,7 +3,7 @@ import { etDate } from "../../promote/published";
 import type { FPost } from "../friday/analyze";
 import type { FridayData } from "../friday/data";
 import type { IntelResult } from "../friday/intel";
-import { isCourtesy, isVague } from "./kit";
+import { dropRefs, isCourtesy, isVague } from "./kit";
 import type { PackEntry, PackPost, Plan } from "./pack-email";
 
 /** Likes + comments + shares: the number a reader can check on the post itself. */
@@ -53,7 +53,7 @@ export function packEntryFrom(
     best: bestPost(d.weekPosts.filter((p) => p.role === "self")),
     rival: top ? { name: top.name, posts: top.postsWeek } : null,
     rivalPost: bestPost(d.weekPosts.filter((p) => p.role === "competitor")),
-    next: next ? { action: next.action, why: next.why } : null,
+    next: next ? { action: dropRefs(next.action), why: dropRefs(next.why) } : null,
     links: { company: `${base}company`, competitive: `${base}competitive`, intelligence: `${base}intelligence` },
   };
 }

@@ -25,10 +25,11 @@ import { etMidnight } from "../et-days";
 import { buildCompetitiveReport, type CompetitiveReport } from "./competitive";
 import { banner, esc, fmt, kpis, page, pill, section, SITE, type Level } from "./shell";
 import { socialSubject } from "@/lib/email/subject";
+import { companyNameFor } from "@/lib/email/ga-subject";
 
 export const INTEL_TO = "sales@gershonconsulting.com";
 const CACHE_PREFIX = "ops_intel:v4:"; // v4.91.0: actions carry howToUse
-const CLIENT_CACHE_PREFIX = "ops_intel:v5:"; // v4.99.0: client workspaces have their own rules
+const CLIENT_CACHE_PREFIX = "ops_intel:v6:"; // v4.100.5: own posts only on competitors, company name instead of the contact's
 const INTEL_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 type Priority = "high" | "medium" | "low";
@@ -77,6 +78,7 @@ const ABOUT: Array<{ re: RegExp; about: string }> = [
   { re: /flying secoya/i, about: "Sustainable (eco) production consultancy + SaaS for film and TV productions — carbon measurement and ESG reporting" },
   { re: /amphasys/i, about: "Impedance flow cytometry instruments for pollen/seed quality (plant breeders), yeast analysis (breweries) and cell analysis in biopharma bioprocessing" },
   { re: /mab ?silico/i, about: "In-silico (AI/computational) antibody design and engineering for biotech and pharma biologics R&D" },
+  { re: /meteor biotech/i, about: "Spatial omics technology for life-science research, including spatial cell sorting" },
   { re: /linalysis/i, about: "LinkedIn analytics SaaS (Gershon venture)" },
   { re: /altavia/i, about: "Altavia North America — retail marketing agency (Montréal): retail intelligence / tracking, modular retail design, in-store retail media, marketing execution; also sells a 'Retail Media 101' training to CPG brands and mid-size retailers" },
   { re: /american ?abroad/i, about: "AmericanAbroad.net — hub for Americans living abroad (expats): practical resources, local representatives and partner services" },
@@ -121,7 +123,12 @@ const CLIENT_RULES = `More rules for this report, which {OWN} reads itself:
 - Give 3 to 5 actions. Each opens with a verb and can be done as written next week: name the subject and the angle, or say who to contact and about what.
 - Ignore greetings, holidays, work anniversaries and staff spotlights, even when they got the most reactions.
 - Never suggest partnering with, congratulating or sharing a direct competitor, and never name a competitor in {OWN}'s own post.
-- "howToUse" for a post to write is its opening line, ready to paste. "engage" items are for partners' posts only.
+- When the source is a competitor's post, the action is always a post {OWN} writes on the same subject from its own angle. Never comment on, answer, share, repost or quote a competitor's post, and never suggest contacting a competitor.
+- Only suggest things done on LinkedIn or X. Never suggest building products, hiring, or investing.
+- "action" names the subject precisely: "Write a post on the three checks before a trial database is locked", not "Create a post about our services".
+- "why" says in one sentence what in the source post shows that the subject works. Never "to increase engagement" or "to attract customers".
+- "howToUse" for a post to write is its opening line, ready to paste, in {OWN}'s voice: "Most database locks slip for the same three reasons." Never instructions such as "Highlight the benefits". Do not claim facts about {OWN} that are not in its "about".
+- "engage" items are for partners' posts only.
 - "headline" says what competitors did and why it matters to {OWN}, in at most 20 words.`;
 
 /**
@@ -272,13 +279,16 @@ export async function buildIntelligenceReport(orgId: string, opts: { refresh?: b
   const linked = new Set(competitive.rows.flatMap((c) => c.watchedFor.map((n) => n.trim().toLowerCase())));
   // The workspace's own company: Gershon Consulting for the primary workspace,
   // otherwise its first INTERNAL company (else the workspace name).
-  const ownName = isPrimary
+  const rawName = isPrimary
     ? "Gershon Consulting"
     : (oursRows.find((c) => c.clientType === "INTERNAL")?.name.trim() || orgRow?.name?.trim() || "Our company");
-  const isOwn = (n: string) => (isPrimary ? /gershon/i.test(n) : n.trim().toLowerCase() === ownName.toLowerCase());
+  // A workspace or its company can be named after the contact ("Amos Lee"): write about the company.
+  const nameFor = (n: string) => (isPrimary ? n.trim() : companyNameFor(n));
+  const ownName = nameFor(rawName);
+  const isOwn = (n: string) => (isPrimary ? /gershon/i.test(n) : nameFor(n).toLowerCase() === ownName.toLowerCase());
   const ours = oursRows
     .filter((c) => isOwn(c.name) || linked.has(c.name.trim().toLowerCase()))
-    .map((c) => ({ name: c.name.trim(), type: c.clientType === "INTERNAL" ? "internal brand" : c.clientType === "CLIENT" ? "client" : "campaign client", industry: aboutOf(c.name, c.industry) }));
+    .map((c) => ({ name: nameFor(c.name), type: c.clientType === "INTERNAL" ? "internal brand" : c.clientType === "CLIENT" ? "client" : "campaign client", industry: aboutOf(nameFor(c.name), c.industry) }));
   if (!ours.some((o) => isOwn(o.name))) ours.unshift({ name: ownName, type: "internal brand", industry: aboutOf(ownName, null) });
 
   const samples: Sample[] = posts
@@ -355,7 +365,7 @@ export async function buildIntelligenceReport(orgId: string, opts: { refresh?: b
 
   const final = intel || fallbackIntel(competitive, samples, ownName);
   // Links are resolved on every build (never cached), so cached actions get them too.
-  const ourId = new Map(oursRows.map((c) => [c.name.trim().toLowerCase(), c.id]));
+  const ourId = new Map(oursRows.flatMap((c): Array<[string, string]> => [[nameFor(c.name).toLowerCase(), c.id], [c.name.trim().toLowerCase(), c.id]]));
   final.actions = final.actions.map((a) => ({ ...a, links: actionLinks(a, samples, competitive, ourId), source: sourceOf(a.basedOn, samples) }));
   const level: Level = !intel ? "warn" : final.actions.some((a) => a.priority === "high") ? "critical" : "ok";
 

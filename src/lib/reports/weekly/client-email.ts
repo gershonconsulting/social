@@ -28,6 +28,8 @@ export type ClientWeekly = {
   finding: string | null;
   /** Day (ET) the followed pages were last read, null when never or unknown. */
   lastRead: string | null;
+  /** Pairs followed twice under two names: counted once. */
+  twins?: Array<{ kept: string; dropped: string }>;
 };
 
 const RANK = { high: 0, medium: 1, low: 2 } as const;
@@ -36,12 +38,15 @@ const sentence = (s: string) => (/[.!?…”"]$/.test(s.trim()) ? s.trim() : `${
 /** Courting a direct competitor: the AI still suggests it now and then. */
 const FRIENDLY = /\b(collaborat\w*|partner(?:ship)?s?\b(?! up)|congratulat\w*|build(?:ing)? (?:a )?relationships?|joint (?:webinar|event|post))\b/i;
 
+/** Boosting or contacting a competitor. On a competitor's post, the only useful action is a post of the client's own. */
+const ON_THEIR_POST = /^(share|re-?post|re-?share|comment|respond|reply|engage|like|quote|congratulate|thank|reach out|connect|contact|invite|tag)\b/i;
+
 /** At most three, one per source post, each doable next week and built on a post that says something. */
 export function pickActions(actions: WeeklyAction[], max = 3): WeeklyAction[] {
   const seen = new Set<string>();
   const good = actions.filter((a) => {
     if (!a.action || isVague(a.action) || !a.source || isCourtesy(a.source.text) || isCourtesy(a.action)) return false;
-    if (a.source.kind === "COMPETITION" && FRIENDLY.test(`${a.action} ${a.draft ? "" : a.howToUse || ""}`)) return false;
+    if (a.source.kind === "COMPETITION" && (ON_THEIR_POST.test(a.action.trim()) || FRIENDLY.test(`${a.action} ${a.why} ${a.draft ? "" : a.howToUse || ""}`))) return false;
     // The collector may only know the company page, so the text identifies the post, not the link.
     const key = `${a.source.company}|${a.source.text.slice(0, 80)}`;
     if (seen.has(key)) return false;
@@ -156,6 +161,7 @@ export function reviewWarnings(d: ClientWeekly): string[] {
   const unread = d.rows.filter((r) => r.unread);
   if (d.rows.length && unread.length === d.rows.length) out.push(`Do not send: none of the ${d.rows.length} companies was read this week, so this report is empty because of us, not because they were quiet.`);
   else if (unread.length) out.push(`Not read this week: ${unread.map((r) => r.name).slice(0, 8).join(", ")}${unread.length > 8 ? ` and ${unread.length - 8} more` : ""}. They are left out of the report.`);
+  for (const t of d.twins || []) out.push(`${t.kept} and ${t.dropped} have exactly the same posts, so they are counted once. Remove one of them in Social.`);
   if (d.lastRead && d.lastRead < d.week.to && unread.length < d.rows.length) out.push(`The pages were last read on ${dayLabel(d.lastRead)}. Posts published after that are missing.`);
   if (d.rows.some((r) => r.posts > 0) && !pickActions(d.actions).length) out.push("No suggested action was good enough to include this week. Add one before you forward it.");
   return out;
