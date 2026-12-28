@@ -1,6 +1,11 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-26
+Last updated: 2026-12-28
+
+## v4.100.4 — Monday client reports really go out (2026-12-28)
+- First Monday (12-28): no client Competitive report was sent. The morning run skips the brief when yesterday was a weekend day, and left before the client reports; on Mondays yesterday is always Sunday.
+- ✅ `morningRun()` (ops/weekly.ts) decides the brief and the client reports separately. Tests in client-weekly.test.mts. A failed client report on a Monday now returns 502, so the timer retries (reports already sent are skipped).
+- ❌ Weekly client pack still starts from GitHub's timer, which runs hours late.
 
 ## v4.100.3 — Flying Secoya ended (2026-12-26)
 - ✅ Flying Secoya (247, mission ended 12-24) joins Enzymicals and PhiTech in `ENDED_CLIENTS`: no stall alert, no weekly competitive report, not graded in the weekly client pack. Data kept.
