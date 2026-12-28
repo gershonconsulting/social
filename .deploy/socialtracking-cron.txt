@@ -1,0 +1,1 @@
+2026-12-28T02:26Z redeploy from socialtracking@main: cron "30 12 * * MON". The live Worker (2026-10-26) still had "30 12 * * 1", which Cloudflare reads as Sunday. Nightly push.
