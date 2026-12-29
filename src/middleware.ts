@@ -19,8 +19,8 @@
  *   call. Each already checks its own shared secret (CRON_SECRET,
  *   DIGEST_SECRET, HEALTH_SECRET, CAMPAIGN_API_KEY, TEST_API_KEY) and answers
  *   401 without it, so the check stays where it is and this file stays out of
- *   the way. Note that those routes treat an UNSET secret as "no check", which
- *   is a separate thing worth tightening.
+ *   the way. Since v4.100.6 this file checks reports, digests and jobs too
+ *   (lib/machine-gate.ts): several of them answered a GET to anyone.
  *
  *   THE CHROME EXTENSION, which runs in the operator's browser against
  *   linkedin.com and posts what it collects back here. It has no session and,
@@ -37,6 +37,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { LEGACY_HOSTS, SITE_HOST } from "@/lib/site";
+import { machineSecretOk, needsMachineOrSession } from "@/lib/machine-gate";
 
 /**
  * Called by something that is not a browser holding a login, and that proves
@@ -175,7 +176,12 @@ export async function middleware(req: NextRequest) {
 
   if (!pathname.startsWith("/api/")) return NextResponse.next();
   if (startsWithAny(pathname, AUTH_PATHS)) return NextResponse.next();
-  if (startsWithAny(pathname, MACHINE_PATHS)) return NextResponse.next();
+  // v4.100.6: reports, digests and jobs need one of our secrets here, or a session below.
+  const gated = needsMachineOrSession(pathname);
+  if (gated && machineSecretOk(req.headers.get("authorization"), [process.env.CRON_SECRET, process.env.DIGEST_SECRET, process.env.HEALTH_SECRET])) {
+    return NextResponse.next();
+  }
+  if (!gated && startsWithAny(pathname, MACHINE_PATHS)) return NextResponse.next();
   if (MACHINE_EXACT.includes(pathname)) return NextResponse.next();
   if (startsWithAny(pathname, EXTENSION_PATHS)) return NextResponse.next();
 
