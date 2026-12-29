@@ -2,6 +2,11 @@
 
 Last updated: 2026-12-28
 
+## v4.100.6 — Reports and jobs no longer open to strangers (2026-12-28, Karen finding 6)
+- ✅ `/api/report/*`, `/api/digest/*`, `/api/cron/*` and the two admin syncs need a session or a machine secret at the front door (lib/machine-gate.ts). Unchanged: signed action links, `/api/report/promote`, X-API-Key routes, the extension.
+- ✅ Gershon's daily, monthly campaign and posting-alert pages open only in Gershon's workspace (lib/primary-viewer.ts). The health page needs any signed-in user or a machine key.
+- 4.100.5 is PR #104.
+
 ## v4.100.4 — Monday client reports really go out (2026-12-28)
 - First Monday (12-28): no client Competitive report was sent. The morning run skips the brief when yesterday was a weekend day, and left before the client reports; on Mondays yesterday is always Sunday.
 - ✅ `morningRun()` (ops/weekly.ts) decides the brief and the client reports separately. Tests in client-weekly.test.mts. A failed client report on a Monday now returns 502, so the timer retries (reports already sent are skipped).

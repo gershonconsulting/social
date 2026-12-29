@@ -1,5 +1,6 @@
 export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
+import { primaryViewerOk } from "@/lib/primary-viewer";
 import { buildPostingAlert, type PeriodKind } from "@/lib/alerts/posting-alerts";
 import { renderAlertBody, wrapAlertEmail, alertSubject } from "@/lib/alerts/render";
 import { sendPostingAlert, dueAlerts } from "@/lib/alerts/send";
@@ -34,6 +35,7 @@ function parseKind(v: string | null): PeriodKind | null {
 }
 
 export async function GET(req: NextRequest) {
+  if (!(await primaryViewerOk(req))) return NextResponse.json({ success: false, error: "Not signed in" }, { status: 401 });
   try {
     const url = new URL(req.url);
     const kind = parseKind(url.searchParams.get("kind")) ?? "week";
