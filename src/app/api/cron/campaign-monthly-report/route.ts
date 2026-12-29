@@ -1,5 +1,6 @@
 export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
+import { primaryViewerOk } from "@/lib/primary-viewer";
 import { buildCampaignMonthlyReport, lastClosedMonth } from "@/lib/campaigns/monthly";
 import { renderCompanyBody, renderSummaryBody, wrapEmail } from "@/lib/campaigns/render";
 import { DEFAULT_TO, readSent, sendCampaignMonthlyReport } from "@/lib/campaigns/send";
@@ -26,6 +27,7 @@ function resolveMonth(req: NextRequest): string | null {
 }
 
 export async function GET(req: NextRequest) {
+  if (!(await primaryViewerOk(req))) return NextResponse.json({ success: false, error: "Not signed in" }, { status: 401 });
   try {
     const month = resolveMonth(req);
     if (!month) {
