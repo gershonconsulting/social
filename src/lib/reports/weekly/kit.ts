@@ -13,8 +13,11 @@ export const MUTED = "#6b7280";
 export const LINE = "#e5e7eb";
 export const FONT = "Arial,Helvetica,sans-serif";
 
+/** Posts from X are stored with "&amp;" in the text; readers must see "&". */
+export const plain = (s: string | null | undefined) =>
+  (s ?? "").replace(/&(amp|lt|gt|quot|#39);/g, (_, e: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[e]!);
 export const esc = (s: string | null | undefined) =>
-  (s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  plain(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const num = (n: number) => Math.round(n).toLocaleString("en-US");
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 
@@ -25,7 +28,7 @@ export function dayLabel(key: string): string {
 
 /** Cut at a word, with an ellipsis. */
 export function clip(text: string, max: number): string {
-  const t = (text || "").replace(/\s+/g, " ").trim();
+  const t = plain(text).replace(/\s+/g, " ").trim();
   const chars = Array.from(t);
   if (chars.length <= max) return t;
   const cut = chars.slice(0, max).join("");
@@ -44,12 +47,15 @@ export function change(now: number, before: number): string {
  * nothing in them to learn from or to answer.
  */
 const COURTESY =
-  /\b(happy (?:\w+ )?(?:holidays?|new year|thanksgiving|easter|hanukkah|diwali|birthday|anniversary)|merry christmas|season'?s greetings|(?:holiday|festive) season|warm(?:est)? wishes|(?:winter|happy) holidays|joyeu(?:x|ses) (?:no[eë]l|f[eê]tes)|bonnes f[eê]tes|bonne ann[eé]e|frohe (?:weihnachten|festtage)|buone feste|buon natale|felices fiestas|feliz navidad|(?:employee|team member|staff) spotlight|team (?:dinner|lunch|outing|building)|(?:work )?anniversar(?:y|ies)|years? with (?:us|the company))\b/i;
+  /\b(happy (?:\w+ )?(?:holidays?|new year|thanksgiving|easter|hanukkah|diwali|birthday|anniversary)|merry christmas|season'?s greetings|holiday(?:s|[- ]themed)? (?:greetings?|messages?|posts?|energy|spirit|cheer|wishes|party)|out-of-office repl(?:y|ies)|welcoming [A-Z][a-z]+ [A-Z]|temps des f[eê]tes|(?:holiday|festive) season|warm(?:est)? wishes|(?:winter|happy) holidays|joyeu(?:x|ses) (?:no[eë]l|f[eê]tes)|bonnes f[eê]tes|bonne ann[eé]e|frohe (?:weihnachten|festtage)|buone feste|buon natale|felices fiestas|feliz navidad|(?:employee|team member|staff) spotlight|team (?:dinner|lunch|outing|building)|(?:work )?anniversar(?:y|ies)|years? with (?:us|the company))\b/i;
 export const isCourtesy = (text: string) => COURTESY.test(text || "");
 
 /** Actions nobody can carry out, or that nobody would. */
-const VAGUE = /^(research|monitor|analy[sz]e|study|attend|consider|explore|keep (?:an eye|track)|continue|leverage|stay)\b/i;
+const VAGUE = /^(emphasi[sz]e|highlight|invest|improve|hire|develop (?:a|an|the|your) (?:\w+ )?(?:team|strategy|model)|research|monitor|analy[sz]e|study|attend|consider|explore|keep (?:an eye|track)|continue|leverage|stay)\b/i;
 export const isVague = (action: string) => VAGUE.test((action || "").trim());
+
+/** The AI's own post numbers ("(#3)") mean nothing to a reader. */
+export const dropRefs = (s: string) => (s || "").replace(/\s*\((?:post )?#\d+(?:\s*,\s*#\d+)*\)/gi, "").replace(/\s+(?:post )?#\d+\b(?=[.,;]|$)/gi, "").trim();
 
 /** True when a link opens one post; the collector sometimes only knows the company's page. */
 export const isPostLink = (url: string | null | undefined) =>

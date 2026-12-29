@@ -1,11 +1,17 @@
 # Social (social.gershon.ai) — STATUS
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
+
+## v4.100.7 — Weekly emails: faults seen in the first real send (2026-12-29, PR #104)
+- ✅ One page followed under two names (Acosta, Ephicacy, ABRF) was counted twice: counted once, and the review box names the pair to clean up.
+- ✅ Suggested actions: nothing on a competitor's post except a post of the client's own; no holiday posts, no "develop a team"; the AI writes about the company, not its contact ("Amos Lee"). New client prompt rules, cache v6.
+- ✅ Pack: "Publish sent posts on 4 days, but none was found" instead of "Down to 0 posts" next to a B. No "(#3)", no "&amp;" in quoted posts.
+- ❌ New AI wording not seen on a live run. ❌ Kiwa Digital has no "about" line in intelligence.ts.
 
 ## v4.100.6 — Reports and jobs no longer open to strangers (2026-12-28, Karen finding 6)
 - ✅ `/api/report/*`, `/api/digest/*`, `/api/cron/*` and the two admin syncs need a session or a machine secret at the front door (lib/machine-gate.ts). Unchanged: signed action links, `/api/report/promote`, X-API-Key routes, the extension.
 - ✅ Gershon's daily, monthly campaign and posting-alert pages open only in Gershon's workspace (lib/primary-viewer.ts). The health page needs any signed-in user or a machine key.
-- 4.100.5 is PR #104.
+- 4.100.5 was never released: PR #104 went out as 4.100.7.
 
 ## v4.100.4 — Monday client reports really go out (2026-12-28)
 - First Monday (12-28): no client Competitive report was sent. The morning run skips the brief when yesterday was a weekend day, and left before the client reports; on Mondays yesterday is always Sunday.

@@ -88,7 +88,28 @@ export type CompanyRow = {
   lastPostKey: string | null;
   mainTopic: string | null;
   engagementWeek: number;
+  /** Id of an earlier company with exactly the same posts this week: one page followed under two names. */
+  sameAs?: string | null;
+  /** This week's posts per topic. */
+  topicCounts?: Record<string, number>;
 };
+
+/** Company id -> id of the first company whose week holds exactly the same posts. */
+export function sameFeeds(posts: Array<{ clientId: string; publishedDateLocal: string; postTextSnippet: string | null }>, order: string[]): Map<string, string> {
+  const feeds = new Map<string, string[]>();
+  for (const p of posts) feeds.set(p.clientId, [...(feeds.get(p.clientId) || []), `${p.publishedDateLocal}|${(p.postTextSnippet || "").trim().slice(0, 120).toLowerCase()}`]);
+  const first = new Map<string, string>();
+  const out = new Map<string, string>();
+  for (const id of order) {
+    const f = feeds.get(id);
+    // Posts without text (a picture only) prove nothing.
+    if (!f || f.some((k) => k.length < 40)) continue;
+    const key = f.sort().join("\n");
+    if (first.has(key)) out.set(id, first.get(key)!);
+    else first.set(key, id);
+  }
+  return out;
+}
 
 export type CompetitiveReport = {
   dayKey: string;
@@ -235,6 +256,7 @@ export async function buildCompetitiveReport(orgId: string, now = new Date()): P
   const topPosts = ranked.slice(0, 5).map((p) => ({ ...p, text: p.text.slice(0, 220) }));
 
   const lastBy = new Map(lastPosts.map((p) => [p.clientId, p.publishedDateLocal]));
+  const twinOf = sameFeeds(pub, clients.map((c) => c.id)); // clients are in name order, like equal rows below
   const rows: CompanyRow[] = clients.map((c) => {
     const mine = collected.filter((p) => p.clientId === c.id);
     const t = topicBy.get(c.id);
@@ -252,6 +274,8 @@ export async function buildCompetitiveReport(orgId: string, now = new Date()): P
       lastPostKey: lastBy.get(c.id) ?? null,
       mainTopic: main,
       engagementWeek: pubMine.reduce((s, p) => s + eng(p), 0),
+      sameAs: twinOf.get(c.id) || null,
+      topicCounts: t ? Object.fromEntries(t) : {},
     };
   });
   rows.sort((a, b) => b.publishedWeek - a.publishedWeek || b.collectedWeek - a.collectedWeek || a.name.localeCompare(b.name));

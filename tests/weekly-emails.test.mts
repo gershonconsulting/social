@@ -17,6 +17,12 @@ const PAGE = "https://www.linkedin.com/company/rival/posts/";
 for (const t of ["Happy Winter Holidays from Rival", "Wishing everyone a wonderful holiday season", "Employee Spotlight: Celebrating 20 Years", "Joyeuses fêtes à tous"]) assert.ok(K.isCourtesy(t), t);
 for (const t of ["Our executive team will attend the healthcare conference", "New report on holiday shopping trends", "Ten years of data on trial design"]) assert.ok(!K.isCourtesy(t), t);
 assert.ok(K.isVague("Research the new CEO") && !K.isVague("Publish a post on trial design"));
+for (const t of ["Different cities, same unmatched holiday energy.", "Respond to VML's holiday post", "Create a holiday-themed post", "Competitors focus on holiday greetings", "un merveilleux temps des Fêtes"]) assert.ok(K.isCourtesy(t), t);
+for (const t of ["Emphasize our support", "Develop a research team for translation models"]) assert.ok(K.isVague(t), t);
+assert.ok(!K.isVague("Develop a thought leadership piece on design"));
+assert.equal(K.esc("time &amp; engagement <b>"), "time &amp; engagement &lt;b&gt;", "stored entities are not escaped twice");
+assert.equal(K.clip("time &amp; more", 50), "time & more");
+assert.equal(K.dropRefs("Comment on Rival's post (#3)"), "Comment on Rival's post");
 assert.equal(K.change(185, 2), "up from 2", "never a percentage");
 assert.ok(K.postLink(POST, "Rival").includes("Read the post on LinkedIn"));
 assert.ok(K.postLink(PAGE, "Rival").includes("See Rival&#39;s posts") || K.postLink(PAGE, "Rival").includes("See Rival's posts"), "a company page is never called the post");
@@ -37,6 +43,7 @@ assert.ok(st({ plan: plan(0), posts: 0, lastPost: "2026-12-08" }).attention!.inc
 assert.ok(st({ plan: plan(0), posts: 4 }).attention!.includes("The company posted 4 by itself"));
 assert.ok(st({ plan: plan(2, 5, 3, "Browser not available.") }).attention!.includes("3 scheduled posts did not go out: Browser not available."));
 assert.ok(st({ type: "CLIENT", plan: null, posts: 0, lastRead: "2026-12-02" }).attention!.includes("last read on Dec 2"), "unread is not quiet");
+assert.ok(st({ plan: plan(4), posts: 0, postsPrev: 6 }).attention!.includes("Publish sent posts on 4 days, but none was found"), "a B with 0 posts is explained");
 assert.equal(st({ type: "CLIENT", plan: null, posts: 0 }).attention, null, "a quiet client we do not publish for is no alarm");
 assert.equal(st({ type: "CLIENT", plan: null }).grade, null);
 
@@ -113,6 +120,23 @@ assert.equal(
   competitiveSubjectLine({ dayKey: "2026-12-17", level: "critical" } as any, "Acme", "Ann Lee", C.weeklyHighlights(w)),
   "Social by Gershon.AI - Acme - Competitive report - 5 posts from 2/4 companies · Most active: Rival (4) · 2 actions · Ann Lee · Dec 17, 2026",
 );
+// Competitors' posts: only a post of the client's own. Partners may be answered.
+const on = (action: string, kind: string) => C.pickActions([{ action, why: "It works.", priority: "high", source: src("Rival", "New lab automation series", kind) } as any]).length;
+for (const t of ["Share Rival's lab automation series", "Comment on Rival's post", "Respond to Rival's results", "Reach out to Rival"]) assert.deepEqual([on(t, "COMPETITION"), on(t, "PARTNER")], [0, 1], t);
+assert.equal(on("Write a post on lab automation in small labs", "COMPETITION"), 1);
+
+// One page followed under two names is counted once, and the reviewer is told.
+const { sameFeeds } = m(await import("../src/lib/reports/ops/competitive"));
+const feed = (clientId: string, ...t: string[]) => t.map((x) => ({ clientId, publishedDateLocal: "2026-12-15", postTextSnippet: x }));
+const long = "Each quarter we recognize associates who bring our values to life";
+assert.deepEqual([...sameFeeds([...feed("a", long, long + " again"), ...feed("b", long + " again", long), ...feed("c", long), ...feed("d", ""), ...feed("e", "")], ["a", "b", "c", "d", "e"])], [["b", "a"]]);
+const twin = { ...report.rows[0], id: "r5", name: "Rival Group ", sameAs: "r1", topicCounts: { "Customer stories": 2 } };
+const tw = CD.clientWeeklyFrom({ company: "Acme", report: { rows: [...report.rows, twin], week: { ...report.week, ranked: [...report.week.ranked, { ...report.week.ranked[1], company: "Rival Group " }] } } as any, week, intel: i2, ai: true, own: null, reads });
+assert.equal(tw.rows.length, 4);
+assert.equal(tw.topics.find((t: any) => t.label === "Customer stories")!.count, 0);
+assert.ok(tw.posts.every((p: any) => p.company === "Rival"));
+assert.ok(C.reviewWarnings(tw).some((x: string) => x.startsWith("Rival and Rival Group have exactly the same posts")));
+
 // Nothing read at all: the reviewer is told not to send it.
 const blind = CD.clientWeeklyFrom({ company: "Acme", report: { ...report, rows: [report.rows[3]], week: { topics: [], ranked: [] } }, week, intel: null, ai: false, own: null, reads });
 assert.ok(C.reviewWarnings(blind)[0].startsWith("Do not send"));

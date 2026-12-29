@@ -76,6 +76,7 @@ export function statusOf(e: PackEntry, weekFrom: string): Status {
   if (!read) return flag(`${unread}, so posts and reactions are missing here. Check the collector.${failed}`, 90);
   if (plan && grade === "D") return flag(`We published on ${plan.days} of ${plural(plan.target, "planned day")}.${failed}`, 80);
   if (failed) return flag(failed.trim(), 75);
+  if (plan && plan.days >= 2 && !e.posts) return flag(`Publish sent posts on ${plan.days} days, but none was found on their pages. Check that they are really online.`, 72);
   if (isCampaign(e) && e.postsPrev >= 3 && e.posts <= e.postsPrev / 2) return flag(`Down to ${plural(e.posts, "post")} from ${e.postsPrev} last week.`, 70);
   if (isCampaign(e) && e.posts >= 3 && e.engagement === 0) return flag(`${plural(e.posts, "post")} and not one reaction. Check the page and the content.`, 60);
   return flag(null, 0);
