@@ -1,5 +1,6 @@
 export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
+import { canPreview } from "@/lib/preview-access";
 import { buildCampaignMonthlyReport, lastClosedMonth } from "@/lib/campaigns/monthly";
 import { renderCompanyBody, renderSummaryBody, wrapEmail } from "@/lib/campaigns/render";
 import { DEFAULT_TO, readSent, sendCampaignMonthlyReport } from "@/lib/campaigns/send";
@@ -26,6 +27,7 @@ function resolveMonth(req: NextRequest): string | null {
 }
 
 export async function GET(req: NextRequest) {
+  if (!(await canPreview(req))) return NextResponse.json({ success: false, error: "Sign in to social.gershon.ai to see this report." }, { status: 401 });
   try {
     const month = resolveMonth(req);
     if (!month) {
