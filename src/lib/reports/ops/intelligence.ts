@@ -29,7 +29,7 @@ import { companyNameFor } from "@/lib/email/ga-subject";
 
 export const INTEL_TO = "sales@gershonconsulting.com";
 const CACHE_PREFIX = "ops_intel:v4:"; // v4.91.0: actions carry howToUse
-const CLIENT_CACHE_PREFIX = "ops_intel:v6:"; // v4.100.5: own posts only on competitors, company name instead of the contact's
+const CLIENT_CACHE_PREFIX = "ops_intel:v6:"; // v4.100.7: own posts only on competitors, company name instead of the contact's
 const INTEL_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 type Priority = "high" | "medium" | "low";

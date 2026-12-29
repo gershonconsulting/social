@@ -1,5 +1,6 @@
 export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
+import { primaryViewerOk } from "@/lib/primary-viewer";
 import { buildDailyReport } from "@/lib/reports/daily-report";
 import { renderDailyReportHtml } from "@/lib/reports/daily-report-render";
 import { collectionReportSubject as dailyReportSubject } from "@/lib/reports/collection-subject";
@@ -16,12 +17,13 @@ import { morningRun } from "@/lib/reports/ops/weekly";
  * POST /api/report/daily              — build AND send via Resend
  *        ?force=1                     — send even if today's report already went out
  *
- * Auth (POST only): Bearer CRON_SECRET or DIGEST_SECRET — same secret the
+ * Auth: GET = signed in to Gershon's workspace; POST = Bearer CRON_SECRET or DIGEST_SECRET — same secret the
  * daily digest and health check use, so no new secret to provision.
  * Recipient: REPORT_TO, defaulting to report@gershonconsulting.com per the
  * platform-report-email convention.
  */
 export async function GET(req: NextRequest) {
+  if (!(await primaryViewerOk(req))) return NextResponse.json({ success: false, error: "Not signed in" }, { status: 401 });
   try {
     const format = new URL(req.url).searchParams.get("format");
     const report = await buildDailyReport();
