@@ -4,3 +4,4 @@
 2026-11-27T00:00Z v0.9.2 GC Social internal sender, PR #8 (socialtracking@6aab022) - nightly push builder
 2026-12-24T15:20Z v0.14.1 security update + v0.13.0 + v0.14.0, PR #16 (socialtracking@3907b38) - by Claude, Olivier approved option 5 on 2026-12-24
 2026-12-28T02:26Z v0.14.2 weekly report subject on the standard, PR #17 (socialtracking@11e1b3a) - nightly push
+2026-12-30 deploy 0.14.3 socialtracking@efee42c (new registration alert to report@; Olivier OK)
