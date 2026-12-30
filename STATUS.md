@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-29
 
+## v4.100.9 — New registration alert (2026-12-30)
+- ✅ every self-registration emails report@ (name, email, company domain, country): lib/signup-alert.ts, called from linkedin-login-flow.ts (Olivier 2026-12-30). Never blocks the sign-in; one email per account. ❌ First real registration not seen yet.
+
 ## v4.100.7 — Weekly emails: faults seen in the first real send (2026-12-29, PR #104)
 - ✅ One page followed under two names (Acosta, Ephicacy, ABRF) was counted twice: counted once, and the review box names the pair to clean up.
 - ✅ Suggested actions: nothing on a competitor's post except a post of the client's own; no holiday posts, no "develop a team"; the AI writes about the company, not its contact ("Amos Lee"). New client prompt rules, cache v6.
