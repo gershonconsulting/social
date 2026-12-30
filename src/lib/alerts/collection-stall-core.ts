@@ -194,7 +194,9 @@ export function stallReason(
   // failed read. VALOS (2026-12-16) was blamed on it while 9 of its companies failed on
   // LinkedIn's layout: name a real read error first.
   const errs = ownStale.map((c) => c.lastError).filter((e): e is string => !!e);
-  const err = errs.find((e) => !isSkippedX(e)) ?? errs[0];
+  // v4.100.8: when that skip is the only message, it explains nothing (VALOS and Altavia,
+  // 2026-12-29): fall through to "online but sent nothing, check LinkedIn is signed in".
+  const err = errs.find((e) => !isSkippedX(e));
   // v4.96.3: an X 429 here comes from the server-side backup (Daily Sync), never from the
   // Chrome collector: any collector read of that X page (posts or error) overwrites it. So
   // it still standing means the collector did not open the X page at all, which in practice
