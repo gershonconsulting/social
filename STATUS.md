@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-29
 
+## Weekly board feed (2026-12-31)
+- ✅ GET /api/weekly: read-only weekly figures for the board at dash.gershon.ai. Only the board's own signature opens it (public key at gershon-dash.pages.dev/.well-known/dash-jwks.json); no shared key exists. Counts every collected post of active campaign clients, ended clients left out. lib/dash-auth.ts, lib/dash/weekly.ts, tests/dash-weekly.test.mts. No schema change.
+
 ## v4.100.9 — New registration alert (2026-12-30)
 - ✅ every self-registration emails report@ (name, email, company domain, country): lib/signup-alert.ts, called from linkedin-login-flow.ts (Olivier 2026-12-30). Never blocks the sign-in; one email per account. ❌ First real registration not seen yet.
 

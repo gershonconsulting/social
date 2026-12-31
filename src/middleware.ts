@@ -60,6 +60,8 @@ const MACHINE_PATHS = [
  */
 const MACHINE_EXACT = [
   "/api/matrix-stats",
+  // Weekly board (dash.gershon.ai): the route checks the board's signature (lib/dash-auth.ts).
+  "/api/weekly",
   // Public liveness check for health.gershon.ai. Status only — product name,
   // host and build. No session, no tenant data, nothing from the database.
   // Matches /api/ping on Publish and Social Tracking so one checker fits all.
