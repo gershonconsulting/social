@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/site"
           cd src
-          cp -R index.html internal.html agents platforms mcp apps articles assets _worker.js _routes.json "$RUNNER_TEMP/site/"
+          cp -R index.html internal.html agents platforms mcp apps map articles assets _worker.js _routes.json "$RUNNER_TEMP/site/"
 
       - name: Publish to Cloudflare Pages
         if: steps.live.outputs.changed == 'true'
