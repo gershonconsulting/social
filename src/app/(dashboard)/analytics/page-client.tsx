@@ -411,9 +411,9 @@ export function AnalyticsPageClient() {
 
 function KpiCard({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <div className={`bg-white rounded-xl border ${highlight ? "border-blue-300 ring-1 ring-blue-100" : "border-gray-200"} p-4`}>
+    <div data-ga-tile className={`bg-white rounded-xl border ${highlight ? "border-blue-300 ring-1 ring-blue-100" : "border-gray-200"} p-4`}>
       <div className="text-xs text-gray-500">{label}</div>
-      <div className={`text-2xl font-bold mt-1 ${highlight ? "text-blue-700" : "text-gray-900"}`}>{value}</div>
+      <div data-ga-value className={`text-2xl font-bold mt-1 ${highlight ? "text-blue-700" : "text-gray-900"}`}>{value}</div>
     </div>
   );
 }

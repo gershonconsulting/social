@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-29
 
+## v4.101.0 — Dashboard standard (2027-01-01)
+- ✅ 2027-01-01 (Olivier: Campaign's dashboard display is "the norm for ALL dashboard of ALL our platform dashboards and summaries"): raised tiles, numbers that count up, dials next to percentages, bars that grow. Shared file ga-dash.js, copied unchanged from gershonconsulting/campaign docs/dashboard-standard. Display only, no figure changes. ❌ Not yet seen on the live site with real data.
+
 ## Weekly board feed (2026-12-31)
 - ✅ GET /api/weekly: read-only weekly figures for the board at dash.gershon.ai. Only the board's own signature opens it (public key at gershon-dash.pages.dev/.well-known/dash-jwks.json); no shared key exists. Counts every collected post of active campaign clients, ended clients left out. lib/dash-auth.ts, lib/dash/weekly.ts, tests/dash-weekly.test.mts. No schema change.
 
