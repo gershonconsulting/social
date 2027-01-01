@@ -282,9 +282,9 @@ export function ActionsPageClient() {
 
 function Kpi({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="rounded-lg bg-gray-50 px-3 py-2">
+    <div data-ga-tile className="rounded-lg bg-gray-50 px-3 py-2">
       <div className="text-xs text-gray-500">{label}</div>
-      <div className={`text-xl font-bold ${tone || "text-gray-900"}`}>{value}</div>
+      <div data-ga-value className={`text-xl font-bold ${tone || "text-gray-900"}`}>{value}</div>
     </div>
   );
 }

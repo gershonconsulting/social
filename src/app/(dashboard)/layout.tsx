@@ -13,6 +13,7 @@ import { CollectionHealthBanner } from "@/components/layout/collection-health-ba
 import { EXTENSION_LATEST, APP_VERSION as APP_RELEASE } from "@/lib/extension-version";
 import { SocialMark } from "@/components/brand/social-mark";
 import { ApiRetry } from "@/components/layout/api-retry";
+import { GaDash } from "@/components/layout/ga-dash";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "dev";
 const BUILD_DATE = process.env.NEXT_PUBLIC_BUILD_DATE || new Date().toISOString();
@@ -72,6 +73,7 @@ export default async function DashboardLayout({
       <ExtensionSeenReporter />
       {/* Retries transient Cloudflare 5xx on GET /api/* (v4.33.0). */}
       <ApiRetry />
+      <GaDash />
       <div className="flex h-screen overflow-hidden bg-[#FAFAFA]">
         <Sidebar />
         <main className="gx-main flex-1 min-w-0 overflow-y-auto">

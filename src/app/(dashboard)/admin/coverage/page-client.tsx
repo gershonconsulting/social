@@ -531,10 +531,10 @@ function StatCard({
     : tone === "warn"  ? "bg-amber-50 border-amber-200 text-amber-800"
     : "bg-gray-50 border-gray-200 text-gray-800";
   return (
-    <div className={`rounded-xl border p-3 ${toneCls}`}>
+    <div data-ga-tile className={`rounded-xl border p-3 ${toneCls}`}>
       <div className="text-[10px] uppercase font-medium tracking-wide opacity-80">{label}</div>
       <div className="flex items-baseline gap-1.5 mt-1">
-        <div className="text-2xl font-bold">{value}</div>
+        <div data-ga-value className="text-2xl font-bold">{value}</div>
         <div className="text-xs opacity-70">/ {total}</div>
         <div className="text-xs font-semibold ml-auto opacity-80">{pct}%</div>
       </div>
