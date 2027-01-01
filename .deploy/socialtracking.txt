@@ -5,3 +5,4 @@
 2026-12-24T15:20Z v0.14.1 security update + v0.13.0 + v0.14.0, PR #16 (socialtracking@3907b38) - by Claude, Olivier approved option 5 on 2026-12-24
 2026-12-28T02:26Z v0.14.2 weekly report subject on the standard, PR #17 (socialtracking@11e1b3a) - nightly push
 2026-12-30 deploy 0.14.3 socialtracking@efee42c (new registration alert to report@; Olivier OK)
+2027-01-01 deploy 0.15.0 socialtracking@10ce8c1 (dashboard standard, display only; Olivier OK "All our platforms" 2027-01-01)
